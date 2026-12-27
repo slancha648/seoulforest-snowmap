@@ -1,0 +1,1 @@
+window.KAKAO_KEY = '';

@@ -78,7 +78,7 @@ footer{font-size:14px;color:var(--mute)}
     <div class="mapbox">
      <div id="kmap"></div>
      <div class="keybox" id="keybox">
-      <p><b>카카오 지도 JavaScript 키가 필요해요.</b> 이 파일 맨 아래 KAKAO_KEY 칸에 넣거나, 아래에 붙여 넣으세요. 키에 등록한 도메인에서 열어야 지도가 나옵니다.</p>
+      <p><b>카카오 지도 JavaScript 키가 필요해요.</b> 저장소의 key.js 파일 따옴표 안에 넣거나, 아래에 붙여 넣으세요. 키에 등록한 도메인에서 열어야 지도가 나옵니다.</p>
       <input id="keyin" type="text" autocomplete="off" placeholder="JavaScript 키"><p></p>
       <button type="button" id="keygo">지도 불러오기</button>
       <p class="note" id="keymsg"></p>
@@ -152,9 +152,10 @@ footer{font-size:14px;color:var(--mute)}
  </div>
 </footer>
 
+<script src="key.js"></script>
 <script>
 {
-/* 카카오 JavaScript 키는 아래 KAKAO_KEY 칸에 넣으세요 */
+/* 카카오 JavaScript 키는 key.js 파일에 넣으세요 */
 const P={
  st3:['서울숲역 3번출구',37.542914,127.044458,'l'],
  park:['공영주차장',37.541556,127.042740,'r'],
@@ -252,7 +253,7 @@ let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 document.querySelectorAll('.team input').forEach(i=>{if(saved[i.id])i.value=saved[i.id];i.addEventListener('input',()=>{saved[i.id]=i.value;try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}})});
 let cur=0;
 document.getElementById('filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.p;document.querySelectorAll('#filt button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw(cur)});
-const KAKAO_KEY='';
+const KAKAO_KEY=(window.KAKAO_KEY||'').trim();
 const keyLS='seoulforest-kakao-key';
 let k0=KAKAO_KEY;try{k0=k0||localStorage.getItem(keyLS)||''}catch(e){}
 document.getElementById('keygo').addEventListener('click',()=>{const v=document.getElementById('keyin').value.trim();if(!v)return;try{localStorage.setItem(keyLS,v)}catch(e){}boot(v)});
