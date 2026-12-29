@@ -72,6 +72,7 @@ function drawMap(){
   for(const s of shapes){
     const gd=s.kind==='정원';
     if(cur&&!gd&&s.pri!==cur)continue;
+    if(gd&&!$('gOn').checked&&!(sel&&sel.id===s.id))continue;
     const on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=s.path.map(LL);let o;
     if(gd)o=new k.Polygon({path,strokeWeight:on?4:1.5,strokeColor:c,strokeOpacity:.95,fillColor:c,fillOpacity:on?.55:.35});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
@@ -160,6 +161,7 @@ async function drawRef(){refObjs.forEach(o=>o.setMap(null));refObjs=[];if(!map||
   if(!refLines){try{refLines=await (await fetch(encodeURIComponent('정원지도선.json')+'?t='+Date.now(),{cache:'no-store'})).json()}catch(e){refLines=[];return}}
   const k=kakao.maps;for(const l of refLines){const o=new k.Polyline({path:l.map(p=>new k.LatLng(p[0],p[1])),strokeWeight:2,strokeColor:'#ff00aa',strokeOpacity:.9,zIndex:1});o.setMap(map);refObjs.push(o)}}
 $('rOn').addEventListener('change',drawRef);
+$('gOn').addEventListener('change',()=>drawMap());
 function boot(key){
   const sc=document.createElement('script');
   sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key);
