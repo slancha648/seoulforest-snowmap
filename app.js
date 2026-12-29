@@ -48,7 +48,7 @@ function renderLists(){
   const sorted=[...snow].sort((a,b)=>a.no-b.no);
   [1,2,3].forEach(p=>$('c'+p).textContent=snow.filter(s=>s.pri===p).length);
   const nn=v=>Math.round(v).toLocaleString('ko-KR');let gt=0;
-  $('gardens').innerHTML=!gard.length?'<p class="empty">정원이 없어요.</p>':'<table><thead><tr><th>번호</th><th class="name">정원</th><th class="name">분류</th><th>면적(㎡)</th></tr></thead><tbody>'+gard.map(s=>{const v=measure(s);gt+=v;return `<tr id="L${s.id}"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}<br><small>${esc(s.memo.split(' · ').slice(1).join(' · '))}</small></td><td class="name">${esc(gcat(s))}</td><td>${nn(v)}</td></tr>`}).join('')+`<tr class="tot"><td></td><td class="name">합계 ${gard.length}곳</td><td></td><td>${nn(gt)}</td></tr></tbody></table>`;
+  if($('gardens'))$('gardens').innerHTML=!gard.length?'<p class="empty">정원이 없어요.</p>':'<table><thead><tr><th>번호</th><th class="name">정원</th><th class="name">분류</th><th>면적(㎡)</th></tr></thead><tbody>'+gard.map(s=>{const v=measure(s);gt+=v;return `<tr id="L${s.id}"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}<br><small>${esc(s.memo.split(' · ').slice(1).join(' · '))}</small></td><td class="name">${esc(gcat(s))}</td><td>${nn(v)}</td></tr>`}).join('')+`<tr class="tot"><td></td><td class="name">합계 ${gard.length}곳</td><td></td><td>${nn(gt)}</td></tr></tbody></table>`;
   const titles=['','1순위 진입·중앙축','2순위 시설 연결로','3순위 숲 안쪽 구역'];
   $('list').innerHTML=!snow.length?'<p class="empty">아직 그린 길·구역이 없어요. 지도 아래 지도 편집을 눌러 그려 주세요.</p>':[1,2,3].map(p=>`<div class="pri" style="--c:${col(p)}"><h2 style="font-size:22px">${titles[p]}</h2>`+sorted.filter(s=>s.pri===p).map(s=>`<div class="seg" id="L${s.id}" style="--c:${col(p)}"><div class="n">${esc(s.no)}</div><div><div class="t">${esc(s.name)} · ${esc(s.team)}조</div><div class="d">${esc(s.memo)} · ${s.kind} ${fmt(s,measure(s))}<br>장비: ${esc(s.eq)}</div></div>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">카카오맵</a>`:''}</div>`).join('')+'</div>').join('');
   const tn=[...new Set(teams.map(t=>t['조']).concat(snow.map(s=>s.team)).filter(Boolean))];
@@ -72,7 +72,7 @@ function drawMap(){
   for(const s of shapes){
     const gd=s.kind==='정원';
     if(cur&&!gd&&s.pri!==cur)continue;
-    if(gd&&!$('gOn').checked&&!(sel&&sel.id===s.id))continue;
+    if(gd&&$('gOn')&&!$('gOn').checked&&!(sel&&sel.id===s.id))continue;
     const on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=s.path.map(LL);let o;
     if(gd)o=new k.Polygon({path,strokeWeight:on?4:1.5,strokeColor:c,strokeOpacity:.95,fillColor:c,fillOpacity:on?.55:.35});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
@@ -87,7 +87,7 @@ function drawMap(){
     d.addEventListener('click',()=>{if(draw)return;editing?select(s):jump(s)});
     const b=new k.CustomOverlay({position:new k.LatLng(la,lo),content:d,xAnchor:.5,yAnchor:.5,zIndex:3});b.setMap(map);objs.push(b);
   }
-  if($('pOn').checked)for(const p of points){
+  if($('pOn')&&$('pOn').checked)for(const p of points){
     const la=+p['위도'],lo=+p['경도'];if(!isFinite(la)||!isFinite(lo))continue;
     const a=ANCH[p['이름표']]||ANCH['위'];const d=document.createElement('div');d.className='ov';d.textContent=p['지점'];
     const o=new k.CustomOverlay({position:new k.LatLng(la,lo),content:d,xAnchor:a[0],yAnchor:a[1],zIndex:2});o.setMap(map);objs.push(o);
@@ -157,7 +157,7 @@ const gcat=s=>(s.memo.split(' · ')[0]||'').trim();
 const gcol=s=>GCOL[gcat(s)]||'#555';
 function raiseVectors(){}
 
-$('gOn').addEventListener('change',()=>drawMap());
+if($('gOn'))$('gOn').addEventListener('change',()=>drawMap());
 function boot(key){
   const sc=document.createElement('script');
   sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key);
