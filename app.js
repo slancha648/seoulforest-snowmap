@@ -5,7 +5,7 @@ const HEX={1:'#e8251a',2:'#1240e0',3:'#2f8a4c'};
 const col=p=>`var(--p${p})`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DRAFT='seoulforest-snow-draft-v2';
+const DRAFT='seoulforest-snow-draft-v3';try{localStorage.removeItem('seoulforest-snow-draft-v2')}catch(e){}
 const HEAD=['번호','종류','순위','이름','조','설명','장비','좌표','카카오맵링크'];
 
 function parseCSV(t){
@@ -30,7 +30,7 @@ let objs=[],sel=null,draw=null,handles=[];
 
 function fromRows(rows){return rows.map((r,i)=>({id:'s'+i+'_'+Math.random().toString(36).slice(2,7),no:+r['번호']||i+1,kind:['구역','정원'].includes(r['종류'])?r['종류']:'길',pri:[1,2,3].includes(+r['순위'])?+r['순위']:3,name:r['이름']||'',team:r['조']||'',memo:r['설명']||'',eq:r['장비']||'',path:parsePath(r['좌표']),url:r['카카오맵링크']||''})).filter(s=>s.path.length>=(s.kind==='길'?2:3))}
 
-function saveDraft(){const csv=toCSV(shapes);try{if(csv===orig)localStorage.removeItem(DRAFT);else localStorage.setItem(DRAFT,csv)}catch(e){}$('draft').hidden=(csv===orig)}
+function saveDraft(){const csv=toCSV(shapes);try{if(csv===orig)localStorage.removeItem(DRAFT);else localStorage.setItem(DRAFT,JSON.stringify({base:orig,csv}))}catch(e){}$('draft').hidden=(csv===orig)}
 
 /* 길이·면적: 카카오 지도 계산을 쓰고, 지도가 없으면 근사 계산 */
 function measure(s){
@@ -144,7 +144,7 @@ async function copyOut(){const csv=toCSV(shapes);const ta=$('copyArea');ta.value
 $('copyBtn').addEventListener('click',copyOut);
 $('draftCopy').addEventListener('click',()=>{if(!editing)$('editBtn').click();copyOut()});
 $('draftDrop').addEventListener('click',()=>{if($('draftDrop').dataset.ok!=='1'){$('draftDrop').dataset.ok='1';$('draftDrop').textContent='한 번 더 누르면 버려요';return}
-  try{localStorage.removeItem(DRAFT)}catch(e){}shapes=fromRows(parseCSV(orig));sel=null;$('form').hidden=true;clearHandles();$('draftDrop').dataset.ok='';$('draftDrop').textContent='수정 버리기';changed()});
+  try{localStorage.removeItem(DRAFT)}catch(e){}shapes=fromRows(parseCSV(orig));sel=null;$('form').hidden=true;clearHandles();$('draftDrop').dataset.ok='';$('draftDrop').textContent='저장소 것으로 되돌리기';changed()});
 
 $('editBtn').addEventListener('click',()=>{editing=!editing;$('editBtn').setAttribute('aria-pressed',editing);$('editor').hidden=!editing;
   if(!editing){endDraw(false);select(null)}else if(!map)$('hint').textContent='지도가 열려야 그릴 수 있어요. 키를 먼저 확인해 주세요.'});
@@ -156,11 +156,7 @@ const GCOL={'작가정원':'#2b7bd6','참여정원':'#5f9e2f','동행정원':'#e
 const gcat=s=>(s.memo.split(' · ')[0]||'').trim();
 const gcol=s=>GCOL[gcat(s)]||'#555';
 function raiseVectors(){}
-let refLines=null,refObjs=[];
-async function drawRef(){refObjs.forEach(o=>o.setMap(null));refObjs=[];if(!map||!$('rOn').checked)return;
-  if(!refLines){try{refLines=await (await fetch(encodeURIComponent('정원지도선.json')+'?t='+Date.now(),{cache:'no-store'})).json()}catch(e){refLines=[];return}}
-  const k=kakao.maps;for(const l of refLines){const o=new k.Polyline({path:l.map(p=>new k.LatLng(p[0],p[1])),strokeWeight:2,strokeColor:'#ff00aa',strokeOpacity:.9,zIndex:1});o.setMap(map);refObjs.push(o)}}
-$('rOn').addEventListener('change',drawRef);
+
 $('gOn').addEventListener('change',()=>drawMap());
 function boot(key){
   const sc=document.createElement('script');
@@ -182,9 +178,9 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
   try{
     const [sr,pr,tr]=await Promise.all([fetch(encodeURIComponent('구간.csv')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()),load('지점.csv'),load('조.csv')]);
     orig=toCSV(fromRows(parseCSV(sr)));points=pr;teams=tr;
-    let d=null;try{d=localStorage.getItem(DRAFT)}catch(e){}
-    if(d&&d!==orig){shapes=fromRows(parseCSV(d));$('draft').hidden=false}
-    else{if(d)try{localStorage.removeItem(DRAFT)}catch(e){};shapes=fromRows(parseCSV(orig))}
+    let d=null;try{d=JSON.parse(localStorage.getItem(DRAFT)||'null')}catch(e){d=null}
+    if(d&&d.base===orig&&d.csv&&d.csv!==orig){shapes=fromRows(parseCSV(d.csv));$('draft').hidden=false}
+    else{try{localStorage.removeItem(DRAFT)}catch(e){};shapes=fromRows(parseCSV(orig))}
   }catch(e){$('list').textContent='자료 파일을 읽지 못했어요: '+e.message}
   renderLists();
   let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
