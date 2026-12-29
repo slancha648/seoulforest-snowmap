@@ -74,7 +74,7 @@ function drawMap(){
     if(cur&&!gd&&s.pri!==cur)continue;
     if(gd&&$('gOn')&&!$('gOn').checked&&!(sel&&sel.id===s.id))continue;
     const on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=s.path.map(LL);let o;
-    if(gd)o=new k.Polygon({path,strokeWeight:on?4:2,strokeColor:c,strokeOpacity:1,fillColor:c,fillOpacity:on?.65:.5});
+    if(gd)o=new k.Polygon({path,strokeWeight:on?4:2,strokeColor:c,strokeOpacity:1,fillColor:c,fillOpacity:OUTL?0:(on?.65:.5)});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
     else o=new k.Polygon({path,strokeWeight:on?4:3,strokeColor:c,strokeOpacity:.9,strokeStyle:on?'solid':'dash',fillColor:c,fillOpacity:on?.3:.15});
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(draw){if(e&&e.latLng)addPt(e.latLng);return}editing?select(s):jump(s)});
@@ -152,6 +152,7 @@ $('filt').addEventListener('click',e=>{const b=e.target.closest('button[data-p]'
 
 
 /* ---------- 정원 색 ---------- */
+const QS=new URLSearchParams(location.search),OUTL=QS.has('outline');
 const GCOL={'작가정원':'#2b7bd6','참여정원':'#5f9e2f','동행정원':'#e0607a','매력정원':'#f08c1a','기타':'#8a63c2'};
 const gcat=s=>(s.memo.split(' · ')[0]||'').trim();
 const gcol=s=>GCOL[gcat(s)]||'#555';
@@ -164,7 +165,8 @@ function boot(key){
   sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key);
   sc.onload=()=>kakao.maps.load(()=>{
     $('keybox').classList.remove('on');
-    map=new kakao.maps.Map($('kmap'),{center:new kakao.maps.LatLng(37.5450,127.0390),level:3});
+    const cq=(QS.get('c')||'').split(',').map(Number),lq=+QS.get('lv');
+    map=new kakao.maps.Map($('kmap'),{center:new kakao.maps.LatLng(cq.length==2&&cq.every(isFinite)?cq[0]:37.5450,cq.length==2&&cq.every(isFinite)?cq[1]:127.0390),level:lq>0?lq:3});
     map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT);
     kakao.maps.event.addListener(map,'click',e=>{if(draw)addPt(e.latLng)});
