@@ -80,7 +80,7 @@ function drawMap(){
     let la=0,lo=0;
     if(s.kind==='길'){const m=s.path.length>2?s.path[Math.floor(s.path.length/2)]:[(s.path[0][0]+s.path[1][0])/2,(s.path[0][1]+s.path[1][1])/2];la=m[0];lo=m[1]}
     else{s.path.forEach(p=>{la+=p[0];lo+=p[1]});la/=s.path.length;lo/=s.path.length}
-    if(gd){if(map.getLevel()>3&&!on)continue;const g=document.createElement('div');g.className='glab';g.textContent=s.name;g.addEventListener('click',()=>{if(draw)return;editing?select(s):jump(s)});
+    if(gd){if(map.getLevel()>2&&!on)continue;const g=document.createElement('div');g.className='glab';g.textContent=s.name;g.addEventListener('click',()=>{if(draw)return;editing?select(s):jump(s)});
       const gl=new k.CustomOverlay({position:new k.LatLng(la,lo),content:g,xAnchor:.5,yAnchor:.5,zIndex:3});gl.setMap(map);objs.push(gl);continue}
     const d=document.createElement('div');d.className='badge';d.style.background=c;d.textContent=s.no;
     d.addEventListener('click',()=>{if(draw)return;editing?select(s):jump(s)});
