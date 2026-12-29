@@ -158,6 +158,7 @@ const gcol=s=>GCOL[gcat(s)]||'#555';
 function raiseVectors(){}
 
 if($('gOn'))$('gOn').addEventListener('change',()=>drawMap());
+if($('pOn'))$('pOn').addEventListener('change',()=>drawMap());
 function boot(key){
   const sc=document.createElement('script');
   sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key);
