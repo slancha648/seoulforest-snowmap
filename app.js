@@ -102,7 +102,7 @@ $('fPri').addEventListener('change',()=>{if(sel){sel.pri=+$('fPri').value;change
 $('fTeam').addEventListener('change',()=>{if(sel){sel.team=$('fTeam').value;changed()}});
 $('fKind').addEventListener('change',()=>{if(!sel)return;const k=$('fKind').value;if(k==='구역'&&sel.path.length<3){$('fKind').value=sel.kind;$('hint').textContent='구역은 점이 3개 이상 있어야 해요.';return}sel.kind=k;changed()});
 $('closeForm').addEventListener('click',()=>select(null));
-$('delBtn').addEventListener('click',()=>{if(!sel)return;if($('delBtn').dataset.ok!=='1'){$('delBtn').dataset.ok='1';$('delBtn').textContent='한 번 더 누르면 지워져요';setTimeout(()=>{$('delBtn').dataset.ok='';$('delBtn').textContent='이 도형 지우기'},3000);return}
+$('delBtn').addEventListener('click',()=>{if(!sel)return;if($('delBtn').dataset.ok!=='1'){$('delBtn').dataset.ok='1';$('delBtn').textContent='한 번 더 누르면 지워져요';setTimeout(()=>{$('delBtn').dataset.ok='';$('delBtn').textContent='이 도형 지우기'},6000);return}
   shapes=shapes.filter(x=>x!==sel);$('delBtn').dataset.ok='';$('delBtn').textContent='이 도형 지우기';sel=null;$('form').hidden=true;clearHandles();changed()});
 $('moveBtn').addEventListener('click',()=>{if(!sel||!map)return;clearHandles();const k=kakao.maps;
   sel.path.forEach((p,i)=>{const m=new k.Marker({position:new k.LatLng(p[0],p[1]),draggable:true,zIndex:5});m.setMap(map);handles.push(m);
@@ -119,7 +119,7 @@ function drawTmp(){const k=kakao.maps;if(draw.tmp)draw.tmp.setMap(null);draw.dot
   draw.tmp.setMap(map);
   draw.path.forEach(p=>{const d=document.createElement('div');d.className='vtx';const o=new k.CustomOverlay({position:new k.LatLng(p[0],p[1]),content:d,xAnchor:.5,yAnchor:.5,zIndex:6});o.setMap(map);draw.dots.push(o)});
   const need=draw.kind==='길'?2:3;$('undoPt').disabled=!draw.path.length;$('finish').disabled=draw.path.length<need;
-  if(draw.path.length>=2){const s={kind:draw.path.length>=3?draw.kind:'길',path:draw.path};$('hint').textContent=(draw.kind==='길'?'지금까지 길이 ':'지금까지 면적 ')+(s.kind===draw.kind?fmt(s,measure(s)):'점을 더 찍어 주세요')}}
+  if(draw.path.length>=2){const s={kind:draw.path.length>=3?draw.kind:'길',path:draw.path};$('hint').textContent=s.kind===draw.kind?(draw.kind==='길'?'지금까지 길이 ':'지금까지 면적 ')+fmt(s,measure(s)):'점을 하나 더 찍으면 면적이 나와요.'}}
 function endDraw(save){if(!draw)return;const d=draw;draw=null;document.body.classList.remove('drawing');if(d.tmp)d.tmp.setMap(null);d.dots.forEach(o=>o.setMap(null));
   $('undoPt').disabled=true;$('finish').disabled=true;
   if(save){const no=Math.max(0,...shapes.map(s=>s.no))+1;const s={id:'n'+Date.now(),no,kind:d.kind,pri:3,name:d.kind==='길'?'새 길 '+no:'새 구역 '+no,team:(teams[0]||{})['조']||'A',memo:'',eq:'',path:d.path,url:''};shapes.push(s);changed();select(s);$('hint').textContent='이름·순위·조를 정해 주세요.'}
