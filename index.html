@@ -89,8 +89,11 @@ body.drawing .badge,body.drawing .ov,body.drawing .dot{pointer-events:none}
 .gbar label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:15px;min-height:44px}
 .gbar input[type=checkbox]{width:22px;height:22px;min-height:0}
 .gbar input[type=range]{width:140px;min-height:0;padding:0;border:0}
-#gAlign[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.gimg{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;max-width:none;user-select:none}
+.gchip{display:inline-flex;align-items:center;gap:5px;font-size:14px}.gchip i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.glab{background:rgba(255,255,255,.92);border:1px solid #888;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:700;white-space:nowrap;color:#111;cursor:pointer}
+body.drawing .glab{pointer-events:none}
+.gdot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+#gardens table{width:100%;border-collapse:collapse;font-size:15px}#gardens td,#gardens th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}#gardens .name{text-align:left}#gardens small{color:var(--mute)}#gardens tr.hi{background:#fff6c8}#gardens .tot td{font-weight:800}
 .empty{color:var(--mute);padding:12px 0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -116,20 +119,8 @@ body.drawing .badge,body.drawing .ov,body.drawing .dot{pointer-events:none}
       <p class="note" id="keymsg"></p>
      </div>
      <div class="gbar">
-      <label class="chk" for="gOn"><input type="checkbox" id="gOn" checked> 정원지도 겹치기</label>
-      <label class="rng" for="gOp">투명도 <input type="range" id="gOp" min="0" max="100" value="75"></label>
+      <span class="gchip"><i style="background:#2b7bd6"></i>작가정원</span><span class="gchip"><i style="background:#5f9e2f"></i>참여정원</span><span class="gchip"><i style="background:#e0607a"></i>동행정원</span><span class="gchip"><i style="background:#f08c1a"></i>매력정원</span><span class="gchip"><i style="background:#8a63c2"></i>기타</span>
       <label class="chk" for="pOn"><input type="checkbox" id="pOn"> 지점 이름</label>
-      <button type="button" id="gAlign" aria-pressed="false">정원지도 맞추기</button>
-     </div>
-     <div id="alignBox" class="editor" hidden>
-      <p class="note">빨간 핀은 정원지도의 기준점(출입구·무대 등)이에요. 핀을 끌면 그 부분 그림이 따라와요. 카카오맵의 실제 위치에 놓아 주세요. 맞춘 내용은 이 휴대폰에 임시 저장돼요.</p>
-      <div class="tools">
-       <button type="button" id="gCopy" class="primary">맞춤 내용 복사</button>
-       <a href="https://github.com/slancha648/seoulforest-snowmap/edit/main/%EC%A0%95%EC%9B%90%EC%A7%80%EB%8F%84%EB%A7%9E%EC%B6%A4.csv" target="_blank" rel="noopener">GitHub 정원지도맞춤.csv 열기</a>
-       <button type="button" id="gReset">맞춤 되돌리기</button>
-      </div>
-      <p class="note" id="gMsg"></p>
-      <textarea id="gArea" readonly hidden></textarea>
      </div>
      <div class="legend">
       <span><i class="sw" style="background:var(--p1)"></i>1순위</span>
@@ -156,7 +147,7 @@ body.drawing .badge,body.drawing .ov,body.drawing .dot{pointer-events:none}
      <form id="form" hidden>
       <div class="grid2">
        <label for="fName">이름<input id="fName" type="text"></label>
-       <label for="fKind">종류<select id="fKind"><option>길</option><option>구역</option></select></label>
+       <label for="fKind">종류<select id="fKind"><option>길</option><option>구역</option><option>정원</option></select></label>
        <label for="fPri">순위<select id="fPri"><option value="1">1순위</option><option value="2">2순위</option><option value="3">3순위</option></select></label>
        <label for="fTeam">조<select id="fTeam"></select></label>
        <label for="fNo">번호<input id="fNo" type="number" inputmode="numeric" min="1"></label>
@@ -196,6 +187,14 @@ body.drawing .badge,body.drawing .ov,body.drawing .dot{pointer-events:none}
   </div>
  </div>
 </header>
+
+<section class="band" id="garden-sec">
+ <div class="wrap">
+  <h2>정원 목록과 면적</h2>
+  <p class="note">정원지도의 정원을 카카오맵 자리에 옮긴 것입니다. 지도를 한 단계 확대하면 정원 이름이 보여요. 면적은 지도에 그린 모양으로 자동 계산해요.</p>
+  <div class="scroll" id="gardens"></div>
+ </div>
+</section>
 
 <section class="band" id="sum-sec">
  <div class="wrap">
@@ -247,7 +246,7 @@ body.drawing .badge,body.drawing .ov,body.drawing .dot{pointer-events:none}
 
 <footer class="band" style="padding-top:0">
  <div class="wrap">
-  <p>바탕 지도는 카카오맵이고, 그 위에 서울숲 정원지도를 출입구·무대 등 기준점 15곳으로 맞춰 겹쳤어요. 정원지도는 안내용 그림이라 곳에 따라 수십 m 어긋날 수 있으니, 길이·면적은 카카오맵 바탕을 기준으로 그려 주세요.</p>
+  <p>바탕 지도는 카카오맵입니다. 정원 67곳은 서울숲 정원지도(PDF)의 정원 윤곽을 출입구·무대 등 기준점 15곳으로 카카오맵 좌표에 옮긴 것이라 곳에 따라 20~30m 어긋날 수 있어요. 지도 편집에서 정원을 누르고 꼭짓점 옮기기로 바로잡을 수 있어요.</p>
  </div>
 </footer>
 
