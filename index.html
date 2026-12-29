@@ -101,6 +101,14 @@ body.drawing .glab{pointer-events:none}
 .gdot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
 #gardens table{width:100%;border-collapse:collapse;font-size:15px}#gardens td,#gardens th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}#gardens .name{text-align:left}#gardens small{color:var(--mute)}#gardens tr.hi{background:#fff6c8}#gardens .tot td{font-weight:800}
 .empty{color:var(--mute);padding:12px 0}
+.mwrap{position:relative}
+#pen{position:absolute;inset:0;z-index:5;cursor:crosshair;touch-action:none}
+#cbox{position:absolute;top:10px;left:10px;z-index:6;width:min(360px,calc(100% - 20px));background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;box-shadow:0 4px 18px rgba(0,0,0,.28)}
+#cbox .cname{font-size:17px;margin:0 0 8px}
+.ctools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ctools button{min-height:40px;padding:6px 12px}
+#cPen[aria-pressed=true]{background:#e8251a;color:#fff;border-color:#e8251a}
+.penhint{margin:6px 0 0;font-size:14px;color:#e8251a;font-weight:700}
+#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:7;background:#111;color:#fff;padding:8px 14px;border-radius:20px;font-size:15px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -108,11 +116,26 @@ body.drawing .glab{pointer-events:none}
 <header class="band">
  <div class="wrap">
   <h1>서울숲 제설 지도</h1>
-  <p class="sub">지도에서 정원을 누르고 한 줄 코멘트를 남겨 주세요. 다 남기면 아래 <b>코멘트 모아서 복사</b>를 눌러 대화창에 붙여 넣으면 돼요.</p>
+  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. 한 줄 쓰고 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요.</p>
   <div class="top solo">
    <div>
     <div class="mapbox">
-     <div id="kmap"></div>
+     <div class="mwrap">
+      <div id="kmap"></div>
+      <div id="pen" hidden></div>
+      <div id="cbox" hidden>
+       <p class="cname" id="cName"></p>
+       <input id="cText" type="text" maxlength="200" aria-label="코멘트" placeholder="한 줄 코멘트 (예: 더 북쪽으로 / 삭제) 후 Enter">
+       <p class="penhint" id="penHint" hidden>지도 위에 마우스(손가락)로 끌어서 그리세요. 여러 번 그려도 돼요.</p>
+       <div class="ctools">
+        <button type="button" id="cSave" class="primary">저장</button>
+        <button type="button" id="cPen" aria-pressed="false">✏️ 그려서 보여주기</button>
+        <button type="button" id="cDel">지우기</button>
+        <button type="button" id="cClose" aria-label="닫기">✕</button>
+       </div>
+      </div>
+      <div id="toast" hidden></div>
+     </div>
      <div class="keybox" id="keybox">
       <p><b>카카오 지도 JavaScript 키가 필요해요.</b> 저장소의 key.js 파일 따옴표 안에 넣거나, 아래에 붙여 넣으세요.</p>
       <input id="keyin" type="text" autocomplete="off" placeholder="JavaScript 키"><p></p>
@@ -125,18 +148,9 @@ body.drawing .glab{pointer-events:none}
             <label class="chk" for="pOn"><input type="checkbox" id="pOn"> 지점 이름</label>
      </div>
     </div>
-    <div id="cbox" class="editor" hidden>
-     <p class="cname" id="cName"></p>
-     <label for="cText">코멘트<input id="cText" type="text" maxlength="200" placeholder="예: 더 북쪽으로 / 연못 서쪽 잔디 전체 / 삭제"></label>
-     <div class="tools">
-      <button type="button" id="cSave" class="primary">저장</button>
-      <button type="button" id="cDel">코멘트 지우기</button>
-      <button type="button" id="cClose">닫기</button>
-     </div>
-    </div>
     <div class="cbar">
      <button type="button" id="cCopy" class="primary">코멘트 모아서 복사 (<span id="cCount">0</span>)</button>
-     <span class="note" id="cMsg">코멘트는 이 기기에 바로 저장돼요. 코멘트를 단 정원에는 빨간 점이 찍혀요.</span>
+     <span class="note" id="cMsg">코멘트와 그림은 이 기기에 바로 저장돼요. 코멘트를 단 정원에는 빨간 점이 찍혀요.</span>
      <textarea id="cArea" readonly hidden></textarea>
     </div>
     <details class="adv" id="adv">

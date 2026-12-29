@@ -48,7 +48,7 @@ function renderLists(){
   const sorted=[...snow].sort((a,b)=>a.no-b.no);
   [1,2,3].forEach(p=>$('c'+p).textContent=snow.filter(s=>s.pri===p).length);
   const nn=v=>Math.round(v).toLocaleString('ko-KR');let gt=0;
-  if($('gardens'))$('gardens').innerHTML=!gard.length?'<p class="empty">정원이 없어요.</p>':'<table><thead><tr><th>번호</th><th class="name">정원</th><th class="name">분류</th><th>면적(㎡)</th><th class="name">코멘트</th></tr></thead><tbody>'+gard.map(s=>{const v=measure(s);gt+=v;return `<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}<br><small>${esc(s.memo.split(' · ').slice(1).join(' · '))}</small></td><td class="name">${esc(gcat(s))}</td><td>${nn(v)}</td><td class="name">${esc(cmt[ckey(s)]||'')}</td></tr>`}).join('')+`<tr class="tot"><td></td><td class="name">합계 ${gard.length}곳</td><td></td><td>${nn(gt)}</td><td></td></tr></tbody></table>`;
+  if($('gardens'))$('gardens').innerHTML=!gard.length?'<p class="empty">정원이 없어요.</p>':'<table><thead><tr><th>번호</th><th class="name">정원</th><th class="name">분류</th><th>면적(㎡)</th><th class="name">코멘트</th></tr></thead><tbody>'+gard.map(s=>{const v=measure(s);gt+=v;return `<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}<br><small>${esc(s.memo.split(' · ').slice(1).join(' · '))}</small></td><td class="name">${esc(gcat(s))}</td><td>${nn(v)}</td><td class="name">${esc(ctxt(s))}</td></tr>`}).join('')+`<tr class="tot"><td></td><td class="name">합계 ${gard.length}곳</td><td></td><td>${nn(gt)}</td><td></td></tr></tbody></table>`;
   if($('gardens'))$('gardens').querySelectorAll('tr[data-g]').forEach(tr=>tr.addEventListener('click',()=>{const s=shapes.find(x=>x.id===tr.dataset.g);if(!s)return;if(map){const p=s.path.reduce((a,q)=>[a[0]+q[0]/s.path.length,a[1]+q[1]/s.path.length],[0,0]);map.setCenter(new kakao.maps.LatLng(p[0],p[1]))}openC(s);$('kmap').scrollIntoView({block:'start'})}));
   $('cCount').textContent=Object.keys(cmt).length;
   const titles=['','1순위 진입·중앙축','2순위 시설 연결로','3순위 숲 안쪽 구역'];
@@ -97,6 +97,7 @@ function drawMap(){
     const dot=document.createElement('div');dot.className='dot';
     const o2=new k.CustomOverlay({position:new k.LatLng(la,lo),content:dot,xAnchor:.5,yAnchor:.5,zIndex:2});o2.setMap(map);objs.push(o2);
   }
+  sketchObjs(k);
   setTimeout(raiseVectors,0);
 }
 
@@ -160,21 +161,54 @@ const GCOL={'작가정원':'#2b7bd6','참여정원':'#5f9e2f','동행정원':'#e
 const gcat=s=>(s.memo.split(' · ')[0]||'').trim();
 const gcol=s=>GCOL[gcat(s)]||'#555';
 function raiseVectors(){}
-/* ---------- 정원 코멘트 ---------- */
-const CKEY='seoulforest-garden-comments-v1';let cmt={};try{cmt=JSON.parse(localStorage.getItem(CKEY)||'{}')||{}}catch(e){cmt={}}
-const ckey=s=>s.no+'|'+s.name;let csel=null;
-function cSave(){try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}$('cCount').textContent=Object.keys(cmt).length}
-function openC(s){csel=s;sel=s;$('cName').innerHTML=esc(s.no+'. '+s.name)+'<small>'+esc(s.memo)+' · 면적 '+fmt(s,measure(s))+'</small>';$('cText').value=cmt[ckey(s)]||'';$('cbox').hidden=false;drawMap();$('cbox').scrollIntoView({block:'nearest'});setTimeout(()=>$('cText').focus(),50)}
-$('cSave').addEventListener('click',()=>{if(!csel)return;const v=$('cText').value.trim();if(v)cmt[ckey(csel)]=v;else delete cmt[ckey(csel)];cSave();$('cMsg').textContent=v?csel.name+' 코멘트를 저장했어요.':csel.name+' 코멘트를 지웠어요.';$('cbox').hidden=true;csel=null;sel=null;drawMap();renderLists()});
-$('cText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('cSave').click()}});
-$('cDel').addEventListener('click',()=>{if(!csel)return;delete cmt[ckey(csel)];cSave();$('cMsg').textContent=csel.name+' 코멘트를 지웠어요.';$('cbox').hidden=true;csel=null;sel=null;drawMap();renderLists()});
-$('cClose').addEventListener('click',()=>{$('cbox').hidden=true;csel=null;sel=null;drawMap()});
-$('cCopy').addEventListener('click',async()=>{const g=shapes.filter(s=>s.kind==='정원');const lines=g.filter(s=>cmt[ckey(s)]).sort((a,b)=>a.no-b.no).map(s=>s.no+'. '+s.name+': '+cmt[ckey(s)]);
-  const known=new Set(g.map(ckey));Object.keys(cmt).filter(k=>!known.has(k)).forEach(k=>lines.push(k.replace('|','. ')+': '+cmt[k]));
-  if(!lines.length){$('cMsg').textContent='아직 남긴 코멘트가 없어요. 지도에서 정원을 눌러 주세요.';return}
-  const txt='서울숲 정원 코멘트 ('+lines.length+'곳)\n'+lines.join('\n');
-  try{await navigator.clipboard.writeText(txt);$('cMsg').textContent=lines.length+'곳 코멘트를 복사했어요. 대화창에 붙여 넣어 주세요.';$('cArea').hidden=true}
-  catch(e){$('cArea').value=txt;$('cArea').hidden=false;$('cArea').select();$('cMsg').textContent='아래 칸을 길게 눌러 복사해 주세요.'}});
+/* ---------- 정원 코멘트 + 스케치 ---------- */
+const CKEY='seoulforest-garden-comments-v2';let cmt={};
+try{cmt=JSON.parse(localStorage.getItem(CKEY)||'null')||null}catch(e){cmt=null}
+if(!cmt){cmt={};try{const o=JSON.parse(localStorage.getItem('seoulforest-garden-comments-v1')||'{}')||{};for(const k in o)if(o[k])cmt[k]={t:String(o[k]),sk:[]}}catch(e){}}
+for(const k in cmt){const v=cmt[k];if(typeof v==='string')cmt[k]={t:v,sk:[]};else if(!v||(!v.t&&!(v.sk&&v.sk.length)))delete cmt[k];else{v.t=v.t||'';v.sk=Array.isArray(v.sk)?v.sk:[]}}
+const ckey=s=>s.no+'|'+s.name;let csel=null,csk=[],live=null,stroke=null;
+const ctxt=s=>{const v=cmt[ckey(s)];if(!v)return'';return v.t+(v.sk.length?(v.t?' ':'')+'(그림 '+v.sk.length+')':'')};
+function cStore(){try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}$('cCount').textContent=Object.keys(cmt).length}
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,1800)}
+function keepCur(){if(!csel)return;const k=ckey(csel),t=$('cText').value.trim();if(t||csk.length)cmt[k]={t,sk:csk.map(x=>x.slice())};else delete cmt[k];cStore()}
+function openC(s){if(csel&&csel!==s)keepCur();penOff();csel=s;sel=s;const v=cmt[ckey(s)];csk=v?v.sk.map(x=>x.slice()):[];
+  $('cName').innerHTML=esc(s.no+'. '+s.name)+'<small>'+esc(gcat(s))+' · 면적 '+fmt(s,measure(s))+'</small>';$('cText').value=v?v.t:'';$('cbox').hidden=false;drawMap();
+  const r=$('kmap').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)$('kmap').scrollIntoView({block:'start'});setTimeout(()=>$('cText').focus({preventScroll:true}),30)}
+function closeC(){penOff();csel=null;sel=null;csk=[];$('cbox').hidden=true;drawMap();renderLists()}
+function saveC(){if(!csel)return;keepCur();const n=csel.name,has=!!cmt[ckey(csel)];$('cMsg').textContent=has?n+' 코멘트를 저장했어요.':n+' 코멘트를 지웠어요.';toast(has?'저장했어요':'지웠어요');closeC()}
+$('cSave').addEventListener('click',saveC);
+$('cText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveC()}else if(e.key==='Escape')closeC()});
+$('cDel').addEventListener('click',()=>{if(!csel)return;$('cText').value='';csk=[];saveC()});
+$('cClose').addEventListener('click',()=>{keepCur();closeC()});
+/* 펜: 지도 위에 손으로 그리기 */
+function penOn(){if(!map||!csel)return;$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='✏️ 그리기 끝';map.setDraggable(false)}
+function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='✏️ 그려서 보여주기';stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
+$('cPen').addEventListener('click',()=>{$('pen').hidden?penOn():penOff()});
+function ptLL(e){const r=$('kmap').getBoundingClientRect();const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX-r.left,e.clientY-r.top));return [q.getLat(),q.getLng()]}
+const penEl=$('pen');
+penEl.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{penEl.setPointerCapture(e.pointerId)}catch(_){}stroke={pts:[ptLL(e)],x:e.clientX,y:e.clientY};
+  live=new kakao.maps.Polyline({path:[],strokeWeight:4,strokeColor:'#e8251a',strokeOpacity:1});live.setMap(map)});
+penEl.addEventListener('pointermove',e=>{if(!stroke)return;if(Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)<3)return;stroke.x=e.clientX;stroke.y=e.clientY;stroke.pts.push(ptLL(e));live.setPath(stroke.pts.map(p=>new kakao.maps.LatLng(p[0],p[1])))});
+function endStroke(){if(!stroke)return;const pts=stroke.pts;stroke=null;if(live){live.setMap(null);live=null}if(pts.length>=2){csk.push(simplify(pts,1.2));drawMap()}else if(pts.length===1){csk.push(pts);drawMap()}}
+penEl.addEventListener('pointerup',endStroke);penEl.addEventListener('pointercancel',endStroke);
+penEl.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});
+function simplify(pts,tol){if(pts.length<3)return pts;const la0=pts[0][0]*Math.PI/180,X=p=>[p[1]*88200*Math.cos(la0)/Math.cos(37.545*Math.PI/180),p[0]*111000];const xy=pts.map(X);const keep=new Array(pts.length).fill(false);keep[0]=keep[pts.length-1]=true;
+  (function dp(i,j){let m=-1,d=0;const[a,b]=[xy[i],xy[j]];const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9;for(let k=i+1;k<j;k++){const t=Math.abs((b[0]-a[0])*(a[1]-xy[k][1])-(a[0]-xy[k][0])*(b[1]-a[1]))/L;if(t>d){d=t;m=k}}if(d>tol){keep[m]=true;dp(i,m);dp(m,j)}})(0,pts.length-1);
+  return pts.filter((_,i)=>keep[i])}
+function sketchObjs(k){/* 저장된 그림 + 지금 열린 정원의 그림 */
+  const draw1=(sk,cur)=>sk.forEach(line=>{const path=line.map(p=>new k.LatLng(p[0],p[1]));let o;
+    if(line.length===1){const d=document.createElement('div');d.className='cdot';o=new k.CustomOverlay({position:path[0],content:d,xAnchor:.5,yAnchor:.5,zIndex:5})}
+    else o=new k.Polyline({path,strokeWeight:cur?4:3,strokeColor:'#e8251a',strokeOpacity:cur?1:.8,strokeStyle:cur?'solid':'shortdash'});o.setMap(map);objs.push(o)});
+  for(const key in cmt){if(csel&&key===ckey(csel))continue;draw1(cmt[key].sk||[],false)}
+  if(csel)draw1(csk,true)}
+$('cCopy').addEventListener('click',async()=>{keepCur();const g=shapes.filter(s=>s.kind==='정원');const by=new Map(g.map(s=>[ckey(s),s]));
+  const keys=Object.keys(cmt).sort((a,b)=>(parseFloat(a)||0)-(parseFloat(b)||0));
+  if(!keys.length){$('cMsg').textContent='아직 남긴 코멘트가 없어요. 지도에서 정원을 눌러 주세요.';return}
+  const f=p=>p[0].toFixed(6)+','+p[1].toFixed(6);const lines=[];
+  keys.forEach(k=>{const v=cmt[k];lines.push(k.replace('|','. ')+': '+(v.t||'(그림만)'));(v.sk||[]).forEach((l,i)=>lines.push('   그림'+(i+1)+': '+l.map(f).join(' ')))});
+  const txt='서울숲 정원 코멘트 ('+keys.length+'곳)\n'+lines.join('\n');
+  try{await navigator.clipboard.writeText(txt);$('cMsg').textContent=keys.length+'곳 코멘트를 복사했어요. 대화창에 붙여 넣어 주세요.';$('cArea').hidden=true;toast('복사했어요. 대화창에 붙여 넣어 주세요')}
+  catch(e){$('cArea').value=txt;$('cArea').hidden=false;$('cArea').select();$('cMsg').textContent='아래 칸을 전체 선택해서 복사해 주세요.'}});
 
 
 if($('gOn'))$('gOn').addEventListener('change',()=>drawMap());
