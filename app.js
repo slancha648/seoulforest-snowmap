@@ -178,7 +178,7 @@ function gInit(){
   gImg.onload=()=>{gW=gImg.naturalWidth;gH=gImg.naturalHeight;gPlace()};
   const box=document.createElement('div');box.style.cssText='position:relative;width:0;height:0;pointer-events:none';box.appendChild(gImg);
   gOv=new k.CustomOverlay({position:new k.LatLng(37.545,127.04),content:box,xAnchor:0,yAnchor:0,zIndex:0,clickable:false});gOv.setMap(map);
-  gImg.src='정원지도.jpg?t='+Date.now();
+  gImg.src='정원지도.png?t='+Date.now();
   k.event.addListener(map,'zoom_changed',gPlace);k.event.addListener(map,'idle',gPlace);
 }
 function gSave(){const csv=gCSV();try{if(csv===gorig)localStorage.removeItem(GKEY);else localStorage.setItem(GKEY,csv)}catch(e){}}
