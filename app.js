@@ -155,6 +155,11 @@ const GCOL={'작가정원':'#2b7bd6','참여정원':'#5f9e2f','동행정원':'#e
 const gcat=s=>(s.memo.split(' · ')[0]||'').trim();
 const gcol=s=>GCOL[gcat(s)]||'#555';
 function raiseVectors(){}
+let refLines=null,refObjs=[];
+async function drawRef(){refObjs.forEach(o=>o.setMap(null));refObjs=[];if(!map||!$('rOn').checked)return;
+  if(!refLines){try{refLines=await (await fetch(encodeURIComponent('정원지도선.json')+'?t='+Date.now(),{cache:'no-store'})).json()}catch(e){refLines=[];return}}
+  const k=kakao.maps;for(const l of refLines){const o=new k.Polyline({path:l.map(p=>new k.LatLng(p[0],p[1])),strokeWeight:2,strokeColor:'#ff00aa',strokeOpacity:.9,zIndex:1});o.setMap(map);refObjs.push(o)}}
+$('rOn').addEventListener('change',drawRef);
 function boot(key){
   const sc=document.createElement('script');
   sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key);
