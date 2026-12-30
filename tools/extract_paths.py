@@ -39,7 +39,8 @@ CFG = {
     "grad_tol": 8,                 # 잔디~산책로 사이 색(경계 번짐)으로 볼 허용치
     "occ_max_m2": 700,             # 이보다 작은 '다른 색' 덩어리는 글자·아이콘 가림으로 봄
     "occ_max_span_m": 45,
-    "occ_small_m2": 120,           # 이보다 작으면 모양과 상관없이 가림(아이콘 등)
+    "occ_small_m2": 120,           # 이보다 작고 가늘면 진한 칸이 없어도 가림(흰 선·글자 테두리 등)
+    "occ_line_w_m": 1.5,           # 진한 칸 없는 작은 덩어리는 폭이 이 이하일 때만 가림. 더 넓으면 파고라·화장실 같은 구조물
     "dark_sum": 450,               # R+G+B 가 이보다 작으면 '진한 칸'(글자 획·아이콘)
     "occ_dark_share": 0.03,        # 큰 덩어리는 진한 칸이 이만큼 섞여야 글자로 봄(흰 건물 제외)
     "hole_m2": 8,                  # 산책로 안의 이보다 작은 구멍은 메움(화단·나무 섬은 남김)
@@ -101,10 +102,12 @@ def classify(rgb, known, R):
         touch = ndi.maximum(near_park, lab, range(1, n + 1))
         dark = rgb.sum(-1) < C["dark_sum"]
         dark_share = ndi.sum(dark & other, lab, range(1, n + 1)) / np.maximum(ndi.sum(other, lab, range(1, n + 1)), 1)
+        width = ndi.maximum(ndi.distance_transform_edt(other), lab, range(1, n + 1)) * 2 * R
         ok = np.zeros(n + 1, bool)
         for i, sl in enumerate(objs, 1):
             span = max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) * R
-            textlike = area[i - 1] <= C["occ_small_m2"] or dark_share[i - 1] >= C["occ_dark_share"]   # 글자·아이콘엔 진한 칸이 섞임, 건물엔 없음
+            # 글자·아이콘엔 진한 칸이 섞임. 진한 칸 없는 흰 덩어리는 가는 선일 때만 가림이고, 넓으면 구조물(파고라 등)이라 메우지 않음
+            textlike = dark_share[i - 1] >= C["occ_dark_share"] or (area[i - 1] <= C["occ_small_m2"] and width[i - 1] <= C["occ_line_w_m"])
             ok[i] = area[i - 1] <= C["occ_max_m2"] and span <= C["occ_max_span_m"] and touch[i - 1] and textlike
         occ = ok[lab]
     return path, lawn, occ

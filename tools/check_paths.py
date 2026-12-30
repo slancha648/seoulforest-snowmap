@@ -10,6 +10,8 @@
   6. 구멍    : 산책로 안에 생긴 8㎡ 미만 빈틈
   8. 잔디 침범 덩어리: 구간 크기와 상관없이 레이어가 잔디를 10㎡ 넘게 덮은 곳
   7. 경계 어긋남: 구간 테두리가 바탕 지도 산책로 색 경계에서 95% 기준 1.5 m 넘게 떨어진 구간
+  9. 구조물 덮임: 레이어가 파고라·화장실 같은 흰 구조물(글자 아님)이나 도로를 4㎡ 넘게 덮은 곳
+ 10. 사진 끝 잘림: 구간이 캡처 범위 끝에 닿아 잘린 곳(그 너머는 찍지 않아 모름)
 결과: 검사결과 JSON(지도에 빨간 표시로 올림) + 터미널 요약. 같은 입력이면 결과도 같다.
 
 사용법
@@ -26,7 +28,7 @@ from skimage.graph import MCP_Geometric
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract_paths as E
 
-LIM = {"lawn_blob_m2": 10, "edge_p95_m": 1.5, "gap_look_m": 25, "occ_near_m": 3, "wiggle": 1.12, "lawn_share": 0.08, "miss_m2": 30, "edge_m": 8}
+LIM = {"struct_m2": 4, "cut_m": 3, "lawn_blob_m2": 10, "edge_p95_m": 1.5, "gap_look_m": 25, "occ_near_m": 3, "wiggle": 1.12, "lawn_share": 0.08, "miss_m2": 30, "edge_m": 8}
 
 def xy(ll):
     C = E.CFG; return ((ll[1] - C["lng0"]) * C["m_per_deg_lng"], (ll[0] - C["lat0"]) * C["m_per_deg_lat"])
@@ -166,6 +168,30 @@ def main():
             sid = ids[idmap[int(cy), int(cx)] - 1] if idmap[int(cy), int(cx)] else "?"
             issues.append({"type": "잔디 침범", "ids": [sid], "label": to_ll_px(int(cy), int(cx), geo),
                            "msg": "%s가 잔디 %d㎡를 덮음" % (sid, round(area))})
+
+    # 9. 구조물 덮임: 산책로도 잔디도 글자도 아닌 칸(흰 구조물·도로·건물)을 레이어가 덮은 곳
+    struct = known & ~raw_path & ~lawn & ~occ
+    sv = ndi.binary_erosion(layer, iterations=1) & struct & ~edge
+    sl_, sn = ndi.label(sv)
+    for i in range(1, sn + 1):
+        area = (sl_ == i).sum() * R * R
+        if area >= LIM["struct_m2"]:
+            cy, cx = ndi.center_of_mass(sl_ == i)
+            sid = ids[idmap[int(cy), int(cx)] - 1] if idmap[int(cy), int(cx)] else "?"
+            issues.append({"type": "구조물 덮임", "ids": [sid], "label": to_ll_px(int(cy), int(cx), geo),
+                           "msg": "%s가 구조물·도로 %d㎡를 덮음" % (sid, round(area))})
+
+    # 10. 사진 끝 잘림: 구간 테두리가 캡처 범위 끝(1 m 안)에 3 m 넘게 닿음
+    rim = ~ndi.binary_erosion(np.pad(known, 1), iterations=round(1 / R) + 1)[1:-1, 1:-1]
+    for s in segs:
+        g = G[s["id"]]
+        if g is None or g.is_empty: continue
+        m = raster([g], shape, geo); cut = m & rim
+        n_cut = cut.sum()
+        if n_cut * R >= LIM["cut_m"] * round(1 / R):
+            yy, xx = np.nonzero(cut); k = len(yy) // 2
+            issues.append({"type": "사진 끝 잘림", "ids": [s["id"]], "label": to_ll_px(int(yy[k]), int(xx[k]), geo),
+                           "msg": "%s가 지도 사진 범위 끝에서 잘림(더 찍어야 함)" % s["id"]})
 
     # 4. 빠진 길
     miss = raw_path & ~ndi.binary_dilation(layer, iterations=2) & ~edge
