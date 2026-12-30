@@ -115,7 +115,7 @@ body.drawing .glab{pointer-events:none}
 .penhint{margin:6px 0 0;font-size:14px;color:#e8251a;font-weight:700}
 #toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:7;background:#111;color:#fff;padding:8px 14px;border-radius:20px;font-size:15px}
 .qlab{background:#fff5f5;border:1px solid #e03131;color:#c92a2a;font:600 11px/1.2 system-ui,sans-serif;padding:2px 4px;border-radius:6px;cursor:pointer;white-space:nowrap}.qlab.open{white-space:normal;max-width:220px;z-index:9}
-.plab{background:#fff;border:1px solid #e8590c;color:#c2410c;font:600 11px/1 system-ui,sans-serif;padding:2px 4px;border-radius:6px;cursor:pointer;white-space:nowrap}.plab.has{background:#fff4e6}
+.plab{background:#fff;border:1px solid #0c8599;color:#0b6b7a;font:600 11px/1 system-ui,sans-serif;padding:2px 4px;border-radius:6px;cursor:pointer;white-space:nowrap}.plab.has{background:#e3fafc}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -123,7 +123,7 @@ body.drawing .glab{pointer-events:none}
 <header class="band">
  <div class="wrap">
   <h1>서울숲 제설 지도</h1>
-  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. ①②만 눌러 고르고 필요하면 한 줄 쓴 뒤 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요. 주황색은 지도 색으로 자동으로 딴 <b>산책로</b>예요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요. 빨간 원은 프로그램이 스스로 검사해서 찾은 의심 지점이에요.</p>
+  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. ①②만 눌러 고르고 필요하면 한 줄 쓴 뒤 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요. 청록색은 지도 색으로 자동으로 딴 <b>산책로</b>예요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요. 빨간 원은 프로그램이 스스로 검사해서 찾은 의심 지점이에요.</p>
   <div class="top solo">
    <div>
     <div class="mapbox">

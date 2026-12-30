@@ -75,7 +75,7 @@ function drawMap(){
   if(!map)return;const k=kakao.maps,LL=p=>new k.LatLng(p[0],p[1]);
   objs.forEach(o=>o.setMap(null));objs=[];
   if($('wOn')&&$('wOn').checked)for(const s of paths){
-    const on=csel===s,c=s.wide?'#d9480f':'#e8590c';
+    const on=csel===s,c=s.wide?'#0b7285':'#0c8599';
     const o=new k.Polygon({path:s.rings.map(r=>r.map(LL)),strokeWeight:on?3:1,strokeColor:on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.wide?.12:.32),zIndex:0});
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
     if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(draw)return;openC(s)});

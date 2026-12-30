@@ -42,9 +42,10 @@ CFG = {
     "occ_small_m2": 120,           # 이보다 작으면 모양과 상관없이 가림(아이콘 등)
     "dark_sum": 450,               # R+G+B 가 이보다 작으면 '진한 칸'(글자 획·아이콘)
     "occ_dark_share": 0.03,        # 큰 덩어리는 진한 칸이 이만큼 섞여야 글자로 봄(흰 건물 제외)
-    "hole_m2": 40,                 # 산책로 안의 이보다 작은 구멍은 메움
+    "hole_m2": 8,                  # 산책로 안의 이보다 작은 구멍은 메움(화단·나무 섬은 남김)
     "fill_r_m": [2.0, 4.0],         # 가림 메우기: 이 반경 안에서 산책로가 잔디보다 많으면 산책로
     "close_m": 1.0, "open_m": 0.5,
+    "thin_m": 0.5,                 # 이 반경으로 열어서 사라지는(폭 약 1.25 m 미만) 산책로 색 조각은 흰 선 번짐으로 봄
     "min_area_m2": 150,
     "smooth_m": 1.0,               # 경계 다듬기(가우시안 시그마)
     "bridge_m": 28,                # 끊긴 길 끝을 이을 최대 거리
@@ -314,6 +315,9 @@ def build(cap, base):
     """캡처 → (최종 산책로 마스크, 넓은 면, 구간 라벨, 중간 산물)"""
     rgb, known, geo = mosaic(cap, base); R = geo[2]
     raw_path, lawn, occ = classify(rgb, known, R)
+    # 흰 선(구장 테두리·주차선 등)의 번진 가장자리는 산책로 색과 같아 보인다. 가는 조각은 길에서 뺀다.
+    thin = raw_path & ~ndi.binary_opening(raw_path, iterations=max(1, round(CFG["thin_m"] / R)))
+    raw_path = raw_path & ~thin; lawn = lawn | thin
     filled = fill_occluded(raw_path, lawn, occ, R)
     m = clean(filled, R)
     m, nbridge = bridge(m, occ, lawn, known, R)

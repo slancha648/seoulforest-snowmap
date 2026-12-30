@@ -4,10 +4,11 @@
 산책로.json 을 같은 캡처(바탕 지도)와 맞대 보고, 사람이 눈으로 찾던 잘못을 숫자로 찾는다.
   1. 끊김   : 길 끝이 막혔는데, 그 끝 방향 25 m 안에 다른 산책로가 있거나 바로 옆이 글자·아이콘인 곳
   2. 구불거림: 구간 테두리 길이가 부드럽게 다듬은 테두리보다 12% 넘게 긴 구간
-  3. 잔디 침범: 구간 면적 중 바탕 지도에서 잔디인 부분이 15% 넘는 구간
+  3. 잔디 침범: 구간 면적 중 바탕 지도에서 잔디인 부분이 8% 넘는 구간
   4. 빠진 길 : 바탕 지도의 산책로 색인데 레이어가 덮지 않은 30㎡ 넘는 덩어리
   5. 조각남  : 한 구간이 여러 조각으로 나뉜 경우
-  6. 구멍    : 산책로 안에 생긴 40㎡ 미만 빈틈
+  6. 구멍    : 산책로 안에 생긴 8㎡ 미만 빈틈
+  8. 잔디 침범 덩어리: 구간 크기와 상관없이 레이어가 잔디를 10㎡ 넘게 덮은 곳
   7. 경계 어긋남: 구간 테두리가 바탕 지도 산책로 색 경계에서 95% 기준 1.5 m 넘게 떨어진 구간
 결과: 검사결과 JSON(지도에 빨간 표시로 올림) + 터미널 요약. 같은 입력이면 결과도 같다.
 
@@ -25,7 +26,7 @@ from skimage.graph import MCP_Geometric
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract_paths as E
 
-LIM = {"edge_p95_m": 1.5, "gap_look_m": 25, "occ_near_m": 3, "wiggle": 1.12, "lawn_share": 0.15, "miss_m2": 30, "edge_m": 8}
+LIM = {"lawn_blob_m2": 10, "edge_p95_m": 1.5, "gap_look_m": 25, "occ_near_m": 3, "wiggle": 1.12, "lawn_share": 0.08, "miss_m2": 30, "edge_m": 8}
 
 def xy(ll):
     C = E.CFG; return ((ll[1] - C["lng0"]) * C["m_per_deg_lng"], (ll[0] - C["lat0"]) * C["m_per_deg_lat"])
@@ -132,7 +133,7 @@ def main():
     hl, hn = ndi.label(holes)
     for i in range(1, hn + 1):
         area = (hl == i).sum() * R * R
-        if area < 40:
+        if area < 8:
             cy, cx = ndi.center_of_mass(hl == i)
             issues.append({"type": "구멍", "ids": [], "label": to_ll_px(int(cy), int(cx), geo), "msg": "산책로 안에 %d㎡ 빈틈" % max(1, round(area))})
 
@@ -154,6 +155,17 @@ def main():
             yy, xx = np.nonzero(e & (dist_to_base >= p95)); k = len(yy) // 2
             issues.append({"type": "경계 어긋남", "ids": [s["id"]], "label": to_ll_px(int(yy[k]), int(xx[k]), geo),
                            "msg": "%s 테두리가 바탕 지도 경계와 최대 %.1f m 떨어짐" % (s["id"], p95)})
+
+    # 8. 잔디 침범 덩어리: 구간 크기와 상관없이, 레이어가 잔디를 15㎡ 넘게 덮은 곳(가장자리 0.5 m 제외)
+    inv = ndi.binary_erosion(layer, iterations=1) & lawn & ~occ & ~edge   # 테두리 한 칸만 빼고 잔디 위 칸
+    il, inn = ndi.label(inv)
+    for i in range(1, inn + 1):
+        area = (il == i).sum() * R * R
+        if area >= LIM["lawn_blob_m2"]:
+            cy, cx = ndi.center_of_mass(il == i)
+            sid = ids[idmap[int(cy), int(cx)] - 1] if idmap[int(cy), int(cx)] else "?"
+            issues.append({"type": "잔디 침범", "ids": [sid], "label": to_ll_px(int(cy), int(cx), geo),
+                           "msg": "%s가 잔디 %d㎡를 덮음" % (sid, round(area))})
 
     # 4. 빠진 길
     miss = raw_path & ~ndi.binary_dilation(layer, iterations=2) & ~edge
