@@ -254,10 +254,12 @@ function boot(key){
   sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key);
   sc.onload=()=>kakao.maps.load(()=>{
     $('keybox').classList.remove('on');
+    const CLEAN=QS.has('clean');   // 산책로 추출용 캡처: 정원·산책로·검사 표시와 지도 버튼을 모두 숨김
+    if(CLEAN)['gOn','wOn','qOn'].forEach(i=>{if($(i))$(i).checked=false});
     const cq=(QS.get('c')||'').split(',').map(Number),lq=+QS.get('lv');
     map=new kakao.maps.Map($('kmap'),{center:new kakao.maps.LatLng(cq.length==2&&cq.every(isFinite)?cq[0]:37.5450,cq.length==2&&cq.every(isFinite)?cq[1]:127.0390),level:lq>0?lq:3});
-    map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
-    map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT);
+    if(!CLEAN){map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
+    map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT)}
     kakao.maps.event.addListener(map,'click',e=>{if(draw)addPt(e.latLng)});
     kakao.maps.event.addListener(map,'zoom_changed',()=>{if(!draw)drawMap()});drawMap();renderLists();
   });
