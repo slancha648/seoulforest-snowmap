@@ -83,7 +83,7 @@ function drawMap(){
     let la=0,lo=0;
     if(s.kind==='길'){const m=s.path.length>2?s.path[Math.floor(s.path.length/2)]:[(s.path[0][0]+s.path[1][0])/2,(s.path[0][1]+s.path[1][1])/2];la=m[0];lo=m[1]}
     else{s.path.forEach(p=>{la+=p[0];lo+=p[1]});la/=s.path.length;lo/=s.path.length}
-    if(gd&&cmt[ckey(s)]){const cd=document.createElement('div');cd.className='cdot';const co=new k.CustomOverlay({position:new k.LatLng(la,lo),content:cd,xAnchor:.5,yAnchor:1.6,zIndex:4});co.setMap(map);objs.push(co)}
+    if(gd&&cmt[ckey(s)]&&s!==csel){const cd=document.createElement('div');cd.className='cbadge';cd.textContent='💬';const co=new k.CustomOverlay({position:new k.LatLng(la,lo),content:cd,xAnchor:.5,yAnchor:1.4,zIndex:4});co.setMap(map);objs.push(co)}
     if(gd){if(map.getLevel()>2&&!on)continue;const g=document.createElement('div');g.className='glab';g.textContent=s.name;g.addEventListener('click',()=>{if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
       const gl=new k.CustomOverlay({position:new k.LatLng(la,lo),content:g,xAnchor:.5,yAnchor:.5,zIndex:3});gl.setMap(map);objs.push(gl);continue}
     const d=document.createElement('div');d.className='badge';d.style.background=c;d.textContent=s.no;
@@ -166,11 +166,15 @@ const CKEY='seoulforest-garden-comments-v2';let cmt={};
 try{cmt=JSON.parse(localStorage.getItem(CKEY)||'null')||null}catch(e){cmt=null}
 if(!cmt){cmt={};try{const o=JSON.parse(localStorage.getItem('seoulforest-garden-comments-v1')||'{}')||{};for(const k in o)if(o[k])cmt[k]={t:String(o[k]),sk:[]}}catch(e){}}
 for(const k in cmt){const v=cmt[k];if(typeof v==='string')cmt[k]={t:v,sk:[]};else if(!v||(!v.t&&!(v.sk&&v.sk.length)))delete cmt[k];else{v.t=v.t||'';v.sk=Array.isArray(v.sk)?v.sk:[]}}
+/* 반영 끝난 정원: 이 시각 전에 남긴 코멘트·그림은 열 때 자동으로 지움 */
+const APPLIED={59:'2026-12-30T02:04:00Z',39:'2026-12-30T02:04:00Z',47:'2026-12-30T02:04:00Z',52:'2026-12-30T02:04:00Z',48:'2026-12-30T02:04:00Z',50:'2026-12-30T02:04:00Z',14:'2026-12-30T02:04:00Z',37:'2026-12-30T02:04:00Z',40:'2026-12-30T02:04:00Z',42:'2026-12-30T02:04:00Z',46:'2026-12-30T02:04:00Z',58:'2026-12-30T02:04:00Z'};
+let cGone=0;for(const k in cmt){const a=APPLIED[parseInt(k)];if(a&&(cmt[k].at||0)<Date.parse(a)){delete cmt[k];cGone++}}
+if(cGone)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}
 const ckey=s=>s.no+'|'+s.name;let csel=null,csk=[],live=null,stroke=null;
 const ctxt=s=>{const v=cmt[ckey(s)];if(!v)return'';return v.t+(v.sk.length?(v.t?' ':'')+'(그림 '+v.sk.length+')':'')};
 function cStore(){try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}$('cCount').textContent=Object.keys(cmt).length}
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,1800)}
-function keepCur(){if(!csel)return;const k=ckey(csel),t=$('cText').value.trim();if(t||csk.length)cmt[k]={t,sk:csk.map(x=>x.slice())};else delete cmt[k];cStore()}
+function keepCur(){if(!csel)return;const k=ckey(csel),t=$('cText').value.trim();if(t||csk.length){const o=cmt[k],n={t,sk:csk.map(x=>x.slice())};n.at=(o&&o.t===n.t&&JSON.stringify(o.sk)===JSON.stringify(n.sk))?(o.at||0):Date.now();cmt[k]=n}else delete cmt[k];cStore()}
 function openC(s){if(csel&&csel!==s)keepCur();penOff();csel=s;sel=s;const v=cmt[ckey(s)];csk=v?v.sk.map(x=>x.slice()):[];
   $('cName').innerHTML=esc(s.no+'. '+s.name)+'<small>'+esc(gcat(s))+' · 면적 '+fmt(s,measure(s))+'</small>';$('cText').value=v?v.t:'';$('cbox').hidden=false;drawMap();
   const r=$('kmap').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)$('kmap').scrollIntoView({block:'start'});setTimeout(()=>$('cText').focus({preventScroll:true}),30)}
@@ -181,16 +185,18 @@ $('cText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.
 $('cDel').addEventListener('click',()=>{if(!csel)return;$('cText').value='';csk=[];saveC()});
 $('cClose').addEventListener('click',()=>{keepCur();closeC()});
 /* 펜: 지도 위에 손으로 그리기 */
-function penOn(){if(!map||!csel)return;$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='✏️ 그리기 끝';map.setDraggable(false)}
-function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='✏️ 그려서 보여주기';stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
+function penOn(){if(!map||!csel)return;$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='✏️ 그리기 끝';$('cUndo').hidden=false;map.setDraggable(false)}
+function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='✏️ 그려서 보여주기';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
 $('cPen').addEventListener('click',()=>{$('pen').hidden?penOn():penOff()});
+$('cUndo').addEventListener('click',()=>{if(csk.length){csk.pop();drawMap()}});
+let lastTap=null;
 function ptLL(e){const r=$('kmap').getBoundingClientRect();const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX-r.left,e.clientY-r.top));return [q.getLat(),q.getLng()]}
 const penEl=$('pen');
-penEl.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{penEl.setPointerCapture(e.pointerId)}catch(_){}stroke={pts:[ptLL(e)],x:e.clientX,y:e.clientY};
+penEl.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{penEl.setPointerCapture(e.pointerId)}catch(_){}stroke={pts:[ptLL(e)],x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
   live=new kakao.maps.Polyline({path:[],strokeWeight:4,strokeColor:'#e8251a',strokeOpacity:1});live.setMap(map)});
 penEl.addEventListener('pointermove',e=>{if(!stroke)return;if(Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)<3)return;stroke.x=e.clientX;stroke.y=e.clientY;stroke.pts.push(ptLL(e));live.setPath(stroke.pts.map(p=>new kakao.maps.LatLng(p[0],p[1])))});
-function endStroke(){if(!stroke)return;const pts=stroke.pts;stroke=null;if(live){live.setMap(null);live=null}if(pts.length>=2){csk.push(simplify(pts,1.2));drawMap()}else if(pts.length===1){csk.push(pts);drawMap()}}
-penEl.addEventListener('pointerup',endStroke);penEl.addEventListener('pointercancel',endStroke);
+let stroke0=null;function endStroke(){if(!stroke)return;const pts=stroke.pts;stroke0={x:stroke.x0,y:stroke.y0};stroke=null;if(live){live.setMap(null);live=null}if(pts.length>=2){csk.push(simplify(pts,1.2));drawMap()}else if(pts.length===1){const t=Date.now(),q=stroke0;if(lastTap&&t-lastTap.t<450&&Math.hypot(q.x-lastTap.x,q.y-lastTap.y)<8){lastTap=null;return}lastTap={t,x:q.x,y:q.y};csk.push(pts);drawMap()}}
+penEl.addEventListener('pointerup',endStroke);penEl.addEventListener('dblclick',e=>e.preventDefault());penEl.addEventListener('pointercancel',endStroke);
 penEl.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});
 function simplify(pts,tol){if(pts.length<3)return pts;const la0=pts[0][0]*Math.PI/180,X=p=>[p[1]*88200*Math.cos(la0)/Math.cos(37.545*Math.PI/180),p[0]*111000];const xy=pts.map(X);const keep=new Array(pts.length).fill(false);keep[0]=keep[pts.length-1]=true;
   (function dp(i,j){let m=-1,d=0;const[a,b]=[xy[i],xy[j]];const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9;for(let k=i+1;k<j;k++){const t=Math.abs((b[0]-a[0])*(a[1]-xy[k][1])-(a[0]-xy[k][0])*(b[1]-a[1]))/L;if(t>d){d=t;m=k}}if(d>tol){keep[m]=true;dp(i,m);dp(m,j)}})(0,pts.length-1);
@@ -199,7 +205,7 @@ function sketchObjs(k){/* 저장된 그림 + 지금 열린 정원의 그림 */
   const draw1=(sk,cur)=>sk.forEach(line=>{const path=line.map(p=>new k.LatLng(p[0],p[1]));let o;
     if(line.length===1){const d=document.createElement('div');d.className='cdot';o=new k.CustomOverlay({position:path[0],content:d,xAnchor:.5,yAnchor:.5,zIndex:5})}
     else o=new k.Polyline({path,strokeWeight:cur?4:3,strokeColor:'#e8251a',strokeOpacity:cur?1:.8,strokeStyle:cur?'solid':'shortdash'});o.setMap(map);objs.push(o)});
-  for(const key in cmt){if(csel&&key===ckey(csel))continue;draw1(cmt[key].sk||[],false)}
+  if(!csel)for(const key in cmt)draw1(cmt[key].sk||[],false)
   if(csel)draw1(csk,true)}
 $('cCopy').addEventListener('click',async()=>{keepCur();const g=shapes.filter(s=>s.kind==='정원');const by=new Map(g.map(s=>[ckey(s),s]));
   const keys=Object.keys(cmt).sort((a,b)=>(parseFloat(a)||0)-(parseFloat(b)||0));
@@ -243,3 +249,5 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
   if(k0)boot(k0);else $('keybox').classList.add('on');
 })();
 })();
+
+if(cGone&&$('cMsg'))$('cMsg').textContent='반영이 끝난 정원 '+cGone+'곳의 코멘트·그림은 지웠어요.';

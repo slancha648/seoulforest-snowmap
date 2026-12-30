@@ -75,6 +75,7 @@ button.edit[aria-pressed=true]{background:var(--ink);color:var(--bg);border-colo
 .cname{font-size:18px;font-weight:800;margin:0 0 8px}.cname small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
 #cText{width:100%;font-size:17px;min-height:48px}
 details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}details.adv summary,details.advsec>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.cbadge{font-size:17px;line-height:1;filter:drop-shadow(0 0 2px #fff);pointer-events:none}
 .cdot{width:12px;height:12px;border-radius:50%;background:#e8251a;border:2px solid #fff;box-shadow:0 0 0 1px #e8251a;pointer-events:none}
 .editor{margin-top:12px;background:var(--panel);border-radius:10px;padding:12px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
@@ -122,14 +123,15 @@ body.drawing .glab{pointer-events:none}
     <div class="mapbox">
      <div class="mwrap">
       <div id="kmap"></div>
-      <div id="pen" hidden></div>
+      <div id="pen" role="application" aria-label="그리기 영역" hidden></div>
       <div id="cbox" hidden>
        <p class="cname" id="cName"></p>
        <input id="cText" type="text" maxlength="200" aria-label="코멘트" placeholder="한 줄 코멘트 (예: 더 북쪽으로 / 삭제) 후 Enter">
-       <p class="penhint" id="penHint" hidden>지도 위에 마우스(손가락)로 끌어서 그리세요. 여러 번 그려도 돼요.</p>
+       <p class="penhint" id="penHint" hidden>지도 위를 눌러 점을 찍거나 끌어서 선을 그리세요. 잘못 찍으면 ↶ 점 하나 취소.</p>
        <div class="ctools">
         <button type="button" id="cSave" class="primary">저장</button>
         <button type="button" id="cPen" aria-pressed="false">✏️ 그려서 보여주기</button>
+        <button type="button" id="cUndo" hidden>↶ 점 하나 취소</button>
         <button type="button" id="cDel">지우기</button>
         <button type="button" id="cClose" aria-label="닫기">✕</button>
        </div>
@@ -150,7 +152,7 @@ body.drawing .glab{pointer-events:none}
     </div>
     <div class="cbar">
      <button type="button" id="cCopy" class="primary">코멘트 모아서 복사 (<span id="cCount">0</span>)</button>
-     <span class="note" id="cMsg">코멘트와 그림은 이 기기에 바로 저장돼요. 코멘트를 단 정원에는 빨간 점이 찍혀요.</span>
+     <span class="note" id="cMsg">코멘트와 그림은 이 기기에 바로 저장돼요. 코멘트를 단 정원에는 💬 표시가 붙고, 반영이 끝나면 저절로 지워져요.</span>
      <textarea id="cArea" readonly hidden></textarea>
     </div>
     <details class="adv" id="adv">
