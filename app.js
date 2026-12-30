@@ -20,7 +20,7 @@ function parseCSV(t){
   return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]??'').trim()])));
 }
 const cell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const toCSV=list=>[HEAD.join(',')].concat(list.map(s=>[s.no,s.kind,s.pri,s.name,s.team,s.memo,s.eq,s.path.map(p=>p[0].toFixed(6)+' '+p[1].toFixed(6)).join(' / '),s.url].map(cell).join(','))).join('\n')+'\n';
+const toCSV=list=>[HEAD.join(',')].concat(list.map(s=>[s.no,s.kind,s.pri,s.name,s.team,s.memo,s.eq,(s.parts||[s.path]).map(r=>r.map(p=>p[0].toFixed(6)+' '+p[1].toFixed(6)).join(' / ')).join(' // '),s.url].map(cell).join(','))).join('\n')+'\n';
 const parsePath=s=>String(s||'').split('/').map(x=>x.trim().split(/\s+/).map(Number)).filter(a=>a.length==2&&a.every(isFinite));
 
 async function load(name){const r=await fetch(encodeURIComponent(name)+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(name+' 읽기 실패');return parseCSV(await r.text())}
@@ -28,12 +28,13 @@ async function load(name){const r=await fetch(encodeURIComponent(name)+'?t='+Dat
 let shapes=[],points=[],teams=[],orig='',cur=0,map=null,editing=false;
 let objs=[],sel=null,draw=null,handles=[];
 
-function fromRows(rows){return rows.map((r,i)=>({id:'s'+i+'_'+Math.random().toString(36).slice(2,7),no:+r['번호']||i+1,kind:['구역','정원'].includes(r['종류'])?r['종류']:'길',pri:[1,2,3].includes(+r['순위'])?+r['순위']:3,name:r['이름']||'',team:r['조']||'',memo:r['설명']||'',eq:r['장비']||'',path:parsePath(r['좌표']),url:r['카카오맵링크']||''})).filter(s=>s.path.length>=(s.kind==='길'?2:3))}
+function fromRows(rows){return rows.map((r,i)=>({id:'s'+i+'_'+Math.random().toString(36).slice(2,7),no:+r['번호']||i+1,kind:['구역','정원'].includes(r['종류'])?r['종류']:'길',pri:[1,2,3].includes(+r['순위'])?+r['순위']:3,name:r['이름']||'',team:r['조']||'',memo:r['설명']||'',eq:r['장비']||'',path:parsePath(r['좌표']),parts:String(r['좌표']||'').includes('//')?String(r['좌표']).split('//').map(parsePath).filter(a=>a.length>=3):null,url:r['카카오맵링크']||''})).filter(s=>s.path.length>=(s.kind==='길'?2:3))}
 
 function saveDraft(){const csv=toCSV(shapes);try{if(csv===orig)localStorage.removeItem(DRAFT);else localStorage.setItem(DRAFT,JSON.stringify({base:orig,csv}))}catch(e){}$('draft').hidden=(csv===orig)}
 
 /* 길이·면적: 카카오 지도 계산을 쓰고, 지도가 없으면 근사 계산 */
 function measure(s){
+  if(s.parts&&s.parts.length>1)return s.parts.reduce((a,r)=>a+measure({kind:s.kind,path:r}),0);
   if(map){const k=kakao.maps,ll=s.path.map(p=>new k.LatLng(p[0],p[1]));
     if(s.kind==='길')return new k.Polyline({path:ll}).getLength();
     return new k.Polygon({path:ll}).getArea()}
@@ -75,7 +76,7 @@ function drawMap(){
     const gd=s.kind==='정원';
     if(cur&&!gd&&s.pri!==cur)continue;
     if(gd&&$('gOn')&&!$('gOn').checked&&!(sel&&sel.id===s.id))continue;
-    const on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=s.path.map(LL);let o;
+    const on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=gd&&s.parts?s.parts.map(r=>r.map(LL)):s.path.map(LL);let o;
     if(gd)o=new k.Polygon({path,strokeWeight:on?4:2,strokeColor:c,strokeOpacity:1,fillColor:c,fillOpacity:OUTL?0:(on?.65:.5)});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
     else o=new k.Polygon({path,strokeWeight:on?4:3,strokeColor:c,strokeOpacity:.9,strokeStyle:on?'solid':'dash',fillColor:c,fillOpacity:on?.3:.15});
@@ -118,6 +119,7 @@ $('closeForm').addEventListener('click',()=>select(null));
 $('delBtn').addEventListener('click',()=>{if(!sel)return;if($('delBtn').dataset.ok!=='1'){$('delBtn').dataset.ok='1';$('delBtn').textContent='한 번 더 누르면 지워져요';setTimeout(()=>{$('delBtn').dataset.ok='';$('delBtn').textContent='이 도형 지우기'},6000);return}
   shapes=shapes.filter(x=>x!==sel);$('delBtn').dataset.ok='';$('delBtn').textContent='이 도형 지우기';sel=null;$('form').hidden=true;clearHandles();changed()});
 $('moveBtn').addEventListener('click',()=>{if(!sel||!map)return;clearHandles();const k=kakao.maps;
+  if(sel.parts){$('hint').textContent='여러 조각으로 된 정원은 꼭짓점 옮기기를 쓸 수 없어요. 코멘트로 알려 주세요.';return}
   sel.path.forEach((p,i)=>{const m=new k.Marker({position:new k.LatLng(p[0],p[1]),draggable:true,zIndex:5});m.setMap(map);handles.push(m);
     k.event.addListener(m,'dragend',()=>{const q=m.getPosition();sel.path[i]=[q.getLat(),q.getLng()];changed()})});
   $('hint').textContent='빨간 핀을 끌어서 꼭짓점을 옮기세요. 다 옮기면 닫기를 누르세요.'});
@@ -167,7 +169,7 @@ try{cmt=JSON.parse(localStorage.getItem(CKEY)||'null')||null}catch(e){cmt=null}
 if(!cmt){cmt={};try{const o=JSON.parse(localStorage.getItem('seoulforest-garden-comments-v1')||'{}')||{};for(const k in o)if(o[k])cmt[k]={t:String(o[k]),sk:[]}}catch(e){}}
 for(const k in cmt){const v=cmt[k];if(typeof v==='string')cmt[k]={t:v,sk:[]};else if(!v||(!v.t&&!(v.sk&&v.sk.length)&&!(v.o&&Object.keys(v.o).length)))delete cmt[k];else{v.t=v.t||'';v.sk=Array.isArray(v.sk)?v.sk:[]}}
 /* 반영 끝난 정원: 이 시각 전에 남긴 코멘트·그림은 열 때 자동으로 지움 */
-const APPLIED={1:'2026-12-30T10:44:00Z',2:'2026-12-30T10:28:00Z',5:'2026-12-30T04:19:00Z',6:'2026-12-30T10:57:00Z',7:'2026-12-30T04:19:00Z',8:'2026-12-30T10:57:00Z',9:'2026-12-30T10:57:00Z',10:'2026-12-30T10:57:00Z',11:'2026-12-30T10:44:00Z',12:'2026-12-30T10:44:00Z',13:'2026-12-30T04:19:00Z',14:'2026-12-30T10:57:00Z',15:'2026-12-30T10:57:00Z',16:'2026-12-30T10:57:00Z',17:'2026-12-30T10:57:00Z',18:'2026-12-30T10:44:00Z',20:'2026-12-30T10:57:00Z',21:'2026-12-30T10:44:00Z',22:'2026-12-30T10:44:00Z',23:'2026-12-30T10:57:00Z',24:'2026-12-30T10:57:00Z',25:'2026-12-30T10:28:00Z',26:'2026-12-30T10:28:00Z',27:'2026-12-30T10:28:00Z',29:'2026-12-30T10:57:00Z',30:'2026-12-30T10:57:00Z',31:'2026-12-30T10:57:00Z',32:'2026-12-30T10:44:00Z',33:'2026-12-30T10:44:00Z',34:'2026-12-30T10:57:00Z',35:'2026-12-30T10:44:00Z',36:'2026-12-30T10:57:00Z',37:'2026-12-30T10:44:00Z',38:'2026-12-30T10:57:00Z',39:'2026-12-30T02:04:00Z',40:'2026-12-30T04:19:00Z',42:'2026-12-30T02:04:00Z',43:'2026-12-30T04:19:00Z',44:'2026-12-30T10:57:00Z',45:'2026-12-30T04:19:00Z',46:'2026-12-30T02:04:00Z',47:'2026-12-30T02:04:00Z',48:'2026-12-30T10:44:00Z',49:'2026-12-30T10:28:00Z',50:'2026-12-30T02:04:00Z',51:'2026-12-30T10:57:00Z',52:'2026-12-30T10:28:00Z',53:'2026-12-30T10:57:00Z',54:'2026-12-30T10:44:00Z',55:'2026-12-30T10:57:00Z',56:'2026-12-30T10:44:00Z',58:'2026-12-30T10:28:00Z',59:'2026-12-30T02:04:00Z',63:'2026-12-30T10:57:00Z',64:'2026-12-30T10:28:00Z',65:'2026-12-30T10:57:00Z',66:'2026-12-30T10:57:00Z'};
+const APPLIED={1:'2026-12-30T10:44:00Z',2:'2026-12-30T10:28:00Z',5:'2026-12-30T04:19:00Z',6:'2026-12-30T10:57:00Z',7:'2026-12-30T04:19:00Z',8:'2026-12-30T11:15:00Z',9:'2026-12-30T11:15:00Z',10:'2026-12-30T11:15:00Z',11:'2026-12-30T10:44:00Z',12:'2026-12-30T10:44:00Z',13:'2026-12-30T04:19:00Z',14:'2026-12-30T10:57:00Z',15:'2026-12-30T10:57:00Z',16:'2026-12-30T10:57:00Z',17:'2026-12-30T10:57:00Z',18:'2026-12-30T10:44:00Z',19:'2026-12-30T11:15:00Z',20:'2026-12-30T11:15:00Z',21:'2026-12-30T11:15:00Z',22:'2026-12-30T10:44:00Z',23:'2026-12-30T11:15:00Z',24:'2026-12-30T11:15:00Z',25:'2026-12-30T10:28:00Z',26:'2026-12-30T10:28:00Z',27:'2026-12-30T10:28:00Z',29:'2026-12-30T11:15:00Z',30:'2026-12-30T11:15:00Z',31:'2026-12-30T10:57:00Z',32:'2026-12-30T10:44:00Z',33:'2026-12-30T10:44:00Z',34:'2026-12-30T11:15:00Z',35:'2026-12-30T11:15:00Z',36:'2026-12-30T11:15:00Z',37:'2026-12-30T10:44:00Z',38:'2026-12-30T11:15:00Z',39:'2026-12-30T02:04:00Z',40:'2026-12-30T11:15:00Z',42:'2026-12-30T02:04:00Z',43:'2026-12-30T04:19:00Z',44:'2026-12-30T11:15:00Z',45:'2026-12-30T04:19:00Z',46:'2026-12-30T02:04:00Z',47:'2026-12-30T02:04:00Z',48:'2026-12-30T11:15:00Z',49:'2026-12-30T10:28:00Z',50:'2026-12-30T02:04:00Z',51:'2026-12-30T10:57:00Z',52:'2026-12-30T10:28:00Z',53:'2026-12-30T10:57:00Z',54:'2026-12-30T10:44:00Z',55:'2026-12-30T10:57:00Z',56:'2026-12-30T10:44:00Z',58:'2026-12-30T10:28:00Z',59:'2026-12-30T02:04:00Z',60:'2026-12-30T11:15:00Z',61:'2026-12-30T11:15:00Z',63:'2026-12-30T10:57:00Z',64:'2026-12-30T10:28:00Z',65:'2026-12-30T10:57:00Z',66:'2026-12-30T11:15:00Z'};
 let cGone=0;for(const k in cmt){const a=APPLIED[parseInt(k)];if(a&&(cmt[k].at||0)<Date.parse(a)){delete cmt[k];cGone++}}
 if(cGone)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}
 const ckey=s=>s.no+'|'+s.name;let csel=null,csk=[],live=null,stroke=null;
