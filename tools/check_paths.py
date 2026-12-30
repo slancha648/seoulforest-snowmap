@@ -8,6 +8,7 @@
   4. 빠진 길 : 바탕 지도의 산책로 색인데 레이어가 덮지 않은 30㎡ 넘는 덩어리
   5. 조각남  : 한 구간이 여러 조각으로 나뉜 경우
   6. 구멍    : 산책로 안에 생긴 40㎡ 미만 빈틈
+  7. 경계 어긋남: 구간 테두리가 바탕 지도 산책로 색 경계에서 95% 기준 1.5 m 넘게 떨어진 구간
 결과: 검사결과 JSON(지도에 빨간 표시로 올림) + 터미널 요약. 같은 입력이면 결과도 같다.
 
 사용법
@@ -24,7 +25,7 @@ from skimage.graph import MCP_Geometric
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extract_paths as E
 
-LIM = {"gap_look_m": 25, "occ_near_m": 3, "wiggle": 1.12, "lawn_share": 0.15, "miss_m2": 30, "edge_m": 8}
+LIM = {"edge_p95_m": 1.5, "gap_look_m": 25, "occ_near_m": 3, "wiggle": 1.12, "lawn_share": 0.15, "miss_m2": 30, "edge_m": 8}
 
 def xy(ll):
     C = E.CFG; return ((ll[1] - C["lng0"]) * C["m_per_deg_lng"], (ll[0] - C["lat0"]) * C["m_per_deg_lat"])
@@ -135,6 +136,25 @@ def main():
             cy, cx = ndi.center_of_mass(hl == i)
             issues.append({"type": "구멍", "ids": [], "label": to_ll_px(int(cy), int(cx), geo), "msg": "산책로 안에 %d㎡ 빈틈" % max(1, round(area))})
 
+    # 7. 경계 거리: 레이어 테두리와 바탕 지도 산책로 색 테두리 사이 거리(글자 가림 칸은 뺌)
+    base = raw_path & known
+    base_edge = base ^ ndi.binary_erosion(base)
+    dist_to_base = ndi.distance_transform_edt(~base_edge) * R
+    lay_edge = layer ^ ndi.binary_erosion(layer)
+    occ_zone = ndi.binary_dilation(occ, iterations=round(2 / R)) | edge
+    ev = lay_edge & ~occ_zone
+    bd = dist_to_base[ev]
+    for s in segs:
+        g = G[s["id"]]
+        if g is None or g.is_empty: continue
+        m = raster([g], shape, geo); e = (m ^ ndi.binary_erosion(m)) & ev & ~ndi.binary_dilation(layer & ~m, iterations=2)
+        if e.sum() < 20: continue
+        p95 = float(np.percentile(dist_to_base[e], 95))
+        if p95 > LIM["edge_p95_m"]:
+            yy, xx = np.nonzero(e & (dist_to_base >= p95)); k = len(yy) // 2
+            issues.append({"type": "경계 어긋남", "ids": [s["id"]], "label": to_ll_px(int(yy[k]), int(xx[k]), geo),
+                           "msg": "%s 테두리가 바탕 지도 경계와 최대 %.1f m 떨어짐" % (s["id"], p95)})
+
     # 4. 빠진 길
     miss = raw_path & ~ndi.binary_dilation(layer, iterations=2) & ~edge
     ml, mn = ndi.label(miss)
@@ -151,9 +171,11 @@ def main():
     for it in issues: cnt[it["type"]] = cnt.get(it["type"], 0) + 1
     for i, it in enumerate(issues, 1): it["no"] = "C%d" % i
     out = {"note": "tools/check_paths.py 자동 검사 결과", "limits": LIM, "layer_bridges": L.get("bridges"),
+           "edge_mean_m": round(float(bd.mean()), 2), "edge_p95_m": round(float(np.percentile(bd, 95)), 2),
            "cover_pct": round(rec * 100, 1), "on_path_pct": round(prec * 100, 1), "counts": cnt, "issues": issues}
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("바탕 산책로를 덮은 비율 %.1f%%, 레이어가 산책로 위에 있는 비율 %.1f%%" % (rec * 100, prec * 100))
+    print("경계 거리 평균 %.2f m, 95%% %.2f m" % (bd.mean(), np.percentile(bd, 95)))
     print("문제", len(issues), cnt)
     if a.png:
         im = np.zeros(shape + (3,), np.uint8); im[known] = (230, 230, 230); im[raw_path] = (190, 215, 170)

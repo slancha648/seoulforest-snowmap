@@ -123,6 +123,9 @@ def fill_occluded(path, lawn, occ, R):
             dec = todo & ((pc + lc) > 0)
             become = dec & (pc > lc)
             path |= become; lawn |= dec & ~become; todo &= ~dec
+    if todo.any():   # 남은 큰 글자 속은 가장 가까운 바탕 칸을 따름(경계가 글자 밑으로 곧게 이어짐)
+        _, idx = ndi.distance_transform_edt(~(path | lawn), return_indices=True)
+        path = path | (todo & path[idx[0], idx[1]])
     return path
 
 def clean(m, R):
@@ -321,9 +324,21 @@ def build(cap, base):
     if wn:
         ws = ndi.sum(wide, wl, range(1, wn + 1)) * R * R
         keepw = np.zeros(wn + 1, bool); keepw[1:] = ws >= CFG["min_wide_m2"]; wide = keepw[wl]
+    # 원 굴리기(열림)로 찾은 넓은 면의 속을 같은 반경만큼 다시 키워 모서리를 되살린다
+    # 산책로 면 안에서만 키우므로(잔디를 건너지 않음) 옆을 나란히 지나는 길은 먹지 않는다
+    wide = ndi.binary_dilation(wide, iterations=round(0.5 * CFG["wide_m"] / R), mask=m)   # 모서리는 반경의 0.41배만큼 깎이므로 0.5배면 충분
     wide = smooth(wide, R) & m
     m_path = drop_small(m & ~wide, R)
     seg, n = segments(m_path, R)
+    # 넓은 면과 구간 어디에도 안 든 자투리는 버리지 않고 가장 가까운 쪽에 붙인다
+    wl0, wn0 = ndi.label(wide)
+    lab_all = np.where(seg > 0, seg, 0) + np.where(wl0 > 0, wl0 + n, 0)
+    rest = m & (lab_all == 0)
+    if rest.any() and (lab_all > 0).any():
+        _, idx = ndi.distance_transform_edt(lab_all == 0, return_indices=True)
+        near = lab_all[idx[0], idx[1]]
+        seg = np.where(rest & (near <= n), near, seg)
+        wide = wide | (rest & (near > n))
     return dict(rgb=rgb, known=known, geo=geo, raw_path=raw_path, lawn=lawn, occ=occ,
                 m=m, wide=wide, seg=seg, n=n, nbridge=nbridge)
 
