@@ -25,7 +25,7 @@ const parsePath=s=>String(s||'').split('/').map(x=>x.trim().split(/\s+/).map(Num
 
 async function load(name){const r=await fetch(encodeURIComponent(name)+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(name+' 읽기 실패');return parseCSV(await r.text())}
 
-let paths=[];
+let paths=[],qa=null;
 let shapes=[],points=[],teams=[],orig='',cur=0,map=null,editing=false;
 let objs=[],sel=null,draw=null,handles=[];
 
@@ -80,6 +80,12 @@ function drawMap(){
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
     if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(draw)return;openC(s)});
       const lo=new k.CustomOverlay({position:LL(s.label),content:d,xAnchor:.5,yAnchor:.5,zIndex:2});lo.setMap(map);objs.push(lo)}
+  }
+  if(qa&&$('qOn')&&$('qOn').checked&&$('wOn')&&$('wOn').checked)for(const q of qa.issues){
+    const o=new k.Circle({center:LL(q.label),radius:5,strokeWeight:2,strokeColor:'#e03131',strokeOpacity:1,fillColor:'#e03131',fillOpacity:.15,zIndex:3});o.setMap(map);objs.push(o);
+    if(map.getLevel()<=3){const d=document.createElement('div');d.className='qlab';d.textContent=q.no+' '+q.type;d.title=q.msg;
+      d.addEventListener('click',ev=>{ev.stopPropagation();d.classList.toggle('open');d.textContent=d.classList.contains('open')?q.no+' '+q.msg:q.no+' '+q.type});
+      const lo=new k.CustomOverlay({position:LL(q.label),content:d,xAnchor:.5,yAnchor:1.6,zIndex:4});lo.setMap(map);objs.push(lo)}
   }
   for(const s of shapes){
     const gd=s.kind==='정원';
@@ -241,6 +247,7 @@ $('cCopy').addEventListener('click',async()=>{keepCur();const g=shapes.filter(s=
 
 if($('gOn'))$('gOn').addEventListener('change',()=>drawMap());
 if($('wOn'))$('wOn').addEventListener('change',()=>drawMap());
+if($('qOn'))$('qOn').addEventListener('change',()=>drawMap());
 if($('pOn'))$('pOn').addEventListener('change',()=>drawMap());
 function boot(key){
   const sc=document.createElement('script');
@@ -269,6 +276,7 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
   }catch(e){$('list').textContent='자료 파일을 읽지 못했어요: '+e.message}
   try{const pj=await fetch(encodeURIComponent('산책로.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());
     paths=pj.segments.map(p=>{const w=p.kind==='넓은 면';return {id:'path_'+p.id,no:p.id,name:w?'넓은 면(광장·운동장)':'산책로',kind:'산책로',wide:w,memo:(w?'넓은 면':'산책로')+' · '+(w?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
+  try{qa=await fetch(encodeURIComponent('산책로_검사.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if($('qCnt'))$('qCnt').textContent=qa.issues.length}catch(e){qa=null}
   renderLists();
   let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
   if(k0)boot(k0);else $('keybox').classList.add('on');

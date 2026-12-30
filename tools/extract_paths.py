@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""서울숲 산책로 추출기
+"""서울숲 산책로 추출기 (2판)
 
-카카오맵 일반 지도 화면 캡처(같은 확대 레벨, 정원 숨김)에서 산책로 색을 골라
-산책로 면을 만들고, 구간(P1, P2 ...)으로 나눠 산책로.json 으로 저장한다.
+카카오맵 일반 지도 화면 캡처(같은 확대 레벨, 정원 숨김)에서 산책로를 골라
+구간(P1, P2 ...)과 넓은 면(W1 ...)으로 나눠 산책로.json 으로 저장한다.
 같은 캡처와 같은 설정이면 언제 돌려도 같은 결과가 나온다(무작위 요소 없음).
+결과는 tools/check_paths.py 로 스스로 검사한다(끊김·구불거림·바탕 지도와 어긋남).
 
 사용법
   python3 tools/extract_paths.py captures.json 산책로.json [--preview 미리보기.png]
@@ -16,71 +17,218 @@ captures.json 예시 (캡처 원본은 공개 저장소에 올리지 않는다)
    "shots": [{"file": "lv2_north.png", "lat": 37.545901, "lng": 127.039887}, ...]}
 
 캡처 방법: 제설 지도 페이지를 1200x900 창에서 ?lv=2&c=위도,경도 로 열고
-'정원 보이기'를 끈 뒤 화면 전체를 찍는다. 레벨 1 = 0.25 m/px, 레벨 2 = 0.5 m/px.
+'정원 보이기'와 '산책로'를 끈 뒤 화면 전체를 찍는다. 레벨 1 = 0.25 m/px, 레벨 2 = 0.5 m/px.
+
+2판에서 고친 점
+  - 지도 글자·아이콘에 가려진 곳을 '가림'으로 따로 보고, 주변 색으로 메운다(글자 자국 톱니 제거).
+  - 길 끝이 가림 너머 다른 길과 마주 보면 이어 준다(끊김 제거).
+  - 경계를 1 m 정도 부드럽게 다듬는다(구불거림 제거).
 """
-import json, math, sys, argparse
+import json, math, argparse
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 from skimage.morphology import skeletonize
 from skimage import measure
+from skimage.draw import line as draw_line
 from shapely.geometry import Polygon
-from shapely.ops import unary_union
 
 CFG = {
-    "path_rgb": [208, 226, 194],   # 카카오 일반 지도의 공원 안 산책로(연한 초록)
-    "tol": 10,                     # 색 차이 허용 (R,G,B 차이 합)
-    "close_m": 1.5,                # 글자·아이콘 구멍 메우기
-    "open_m": 0.5,                 # 가는 잡티 지우기
-    "min_area_m2": 150,            # 이보다 작은 조각은 버림
-    "spur_m": 8,                   # 끝이 막힌 짧은 가지(글자 자국 등) 지우기
-    "min_seg_m": 20,               # 이보다 짧은 구간은 이웃 구간에 합침
-    "simplify_m": 0.4,
-    "wide_m": 6,                   # 반지름 6 m 원이 들어가는 넓은 면(광장·운동장)은 길과 따로 묶음
-    "min_wide_m2": 300,
+    "lawn_rgb": [195, 218, 176],   # 잔디(바탕 초록)
+    "path_rgb": [208, 226, 194],   # 공원 안 산책로(연한 초록)
+    "grad_tol": 8,                 # 잔디~산책로 사이 색(경계 번짐)으로 볼 허용치
+    "occ_max_m2": 700,             # 이보다 작은 '다른 색' 덩어리는 글자·아이콘 가림으로 봄
+    "occ_max_span_m": 45,
+    "occ_small_m2": 120,           # 이보다 작으면 모양과 상관없이 가림(아이콘 등)
+    "dark_sum": 450,               # R+G+B 가 이보다 작으면 '진한 칸'(글자 획·아이콘)
+    "occ_dark_share": 0.03,        # 큰 덩어리는 진한 칸이 이만큼 섞여야 글자로 봄(흰 건물 제외)
+    "hole_m2": 40,                 # 산책로 안의 이보다 작은 구멍은 메움
+    "fill_r_m": [2.0, 4.0],         # 가림 메우기: 이 반경 안에서 산책로가 잔디보다 많으면 산책로
+    "close_m": 1.0, "open_m": 0.5,
+    "min_area_m2": 150,
+    "smooth_m": 1.0,               # 경계 다듬기(가우시안 시그마)
+    "bridge_m": 28,                # 끊긴 길 끝을 이을 최대 거리
+    "bridge_dir_m": 6,             # 길 끝 방향을 잴 길이
+    "spur_m": 8, "min_seg_m": 20, "simplify_m": 0.35,
+    "wide_m": 6, "min_wide_m2": 300,
     "lat0": 37.545, "lng0": 127.04, "m_per_deg_lat": 111000.0, "m_per_deg_lng": 88200.0,
 }
 
 def res_of(level): return 0.25 * 2 ** (level - 1)
 
-def build_mask(cap, base):
+def grid_of(cap):
     lv = cap["level"]; R = res_of(lv); C = CFG
-    x0, y0, x1, y1 = cap["map_box"]; cx, cy = cap["center_px"]
-    pts = []
-    for s in cap["shots"]:
-        mx = (s["lng"] - C["lng0"]) * C["m_per_deg_lng"]; my = (s["lat"] - C["lat0"]) * C["m_per_deg_lat"]
-        pts.append((mx, my))
+    x0, y0, x1, y1 = cap["map_box"]
+    pts = [((s["lng"] - C["lng0"]) * C["m_per_deg_lng"], (s["lat"] - C["lat0"]) * C["m_per_deg_lat"]) for s in cap["shots"]]
     hw = (x1 - x0) * R / 2 + 5; hh = (y1 - y0) * R / 2 + 5
     X0 = min(p[0] for p in pts) - hw; X1 = max(p[0] for p in pts) + hw
     Y0 = min(p[1] for p in pts) - hh; Y1 = max(p[1] for p in pts) + hh
     W = int(math.ceil((X1 - X0) / R)); H = int(math.ceil((Y1 - Y0) / R))
-    path = np.zeros((H, W), bool); known = np.zeros((H, W), bool)
+    return pts, (X0, Y1, R), (H, W)
+
+def mosaic(cap, base):
+    """캡처들을 한 장의 미터 격자로 붙인다. 반환: RGB 격자, 아는 칸."""
+    pts, geo, (H, W) = grid_of(cap); X0, Y1, R = geo
+    x0, y0, x1, y1 = cap["map_box"]; cx, cy = cap["center_px"]
+    rgb = np.zeros((H, W, 3), np.int16); known = np.zeros((H, W), bool)
     for s, (mx, my) in zip(cap["shots"], pts):
-        a = np.asarray(Image.open(base + s["file"]).convert("RGB")).astype(int)
+        a = np.asarray(Image.open(base + s["file"]).convert("RGB")).astype(np.int16)
         ok = np.zeros(a.shape[:2], bool); ok[y0:y1, x0:x1] = True
         for bx0, by0, bx1, by1 in cap.get("mask_boxes", []): ok[by0:by1, bx0:bx1] = False
         ys, xs = np.nonzero(ok)
-        gx = (mx + (xs - cx) * R - X0) / R; gy = (Y1 - (my - (ys - cy) * R)) / R
-        gc = np.floor(gx + 0.5).astype(int); gr = np.floor(gy + 0.5).astype(int)
+        gc = np.floor((mx + (xs - cx) * R - X0) / R + 0.5).astype(int)
+        gr = np.floor((Y1 - (my - (ys - cy) * R)) / R + 0.5).astype(int)
         inb = (gc >= 0) & (gc < W) & (gr >= 0) & (gr < H)
         ys, xs, gc, gr = ys[inb], xs[inb], gc[inb], gr[inb]
         new = ~known[gr, gc]                     # 먼저 찍은 캡처를 우선
-        d = np.abs(a[ys, xs] - np.array(C["path_rgb"])).sum(-1)
-        path[gr[new], gc[new]] = d[new] <= C["tol"]; known[gr[new], gc[new]] = True
-    return path, known, (X0, Y1, R)
+        rgb[gr[new], gc[new]] = a[ys[new], xs[new]]; known[gr[new], gc[new]] = True
+    return rgb, known, geo
 
-def clean(path, R):
+def classify(rgb, known, R):
+    """칸마다 산책로/잔디/가림/그 밖 으로 나눈다."""
+    C = CFG; L = np.array(C["lawn_rgb"], float); P = np.array(C["path_rgb"], float)
+    v = P - L; t = ((rgb - L) @ v) / (v @ v)
+    tc = np.clip(t, 0, 1); proj = L + tc[..., None] * v
+    on_grad = (np.abs(rgb - proj).sum(-1) <= C["grad_tol"]) & (t > -0.3) & (t < 1.3) & known
+    path = on_grad & (t >= 0.5); lawn = on_grad & (t < 0.5)
+    other = known & ~on_grad
+    lab, n = ndi.label(other, structure=np.ones((3, 3)))
+    occ = np.zeros_like(other)
+    if n:
+        objs = ndi.find_objects(lab); area = ndi.sum(other, lab, range(1, n + 1)) * R * R
+        near_park = ndi.binary_dilation(on_grad, iterations=2)
+        touch = ndi.maximum(near_park, lab, range(1, n + 1))
+        dark = rgb.sum(-1) < C["dark_sum"]
+        dark_share = ndi.sum(dark & other, lab, range(1, n + 1)) / np.maximum(ndi.sum(other, lab, range(1, n + 1)), 1)
+        ok = np.zeros(n + 1, bool)
+        for i, sl in enumerate(objs, 1):
+            span = max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) * R
+            textlike = area[i - 1] <= C["occ_small_m2"] or dark_share[i - 1] >= C["occ_dark_share"]   # 글자·아이콘엔 진한 칸이 섞임, 건물엔 없음
+            ok[i] = area[i - 1] <= C["occ_max_m2"] and span <= C["occ_max_span_m"] and touch[i - 1] and textlike
+        occ = ok[lab]
+    return path, lawn, occ
+
+def disk(r):
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]; return (xx * xx + yy * yy <= r * r).astype(float)
+
+def fill_occluded(path, lawn, occ, R):
+    """가림 칸을 주변에서 더 많은 쪽(산책로/잔디)으로 메운다."""
+    path = path.copy(); lawn = lawn.copy(); todo = occ.copy()
+    for rm in CFG["fill_r_m"]:
+        for _ in range(3):
+            if not todo.any(): break
+            k = disk(max(1, round(rm / R)))
+            pc = ndi.convolve(path.astype(float), k, mode="constant")
+            lc = ndi.convolve(lawn.astype(float), k, mode="constant")
+            dec = todo & ((pc + lc) > 0)
+            become = dec & (pc > lc)
+            path |= become; lawn |= dec & ~become; todo &= ~dec
+    return path
+
+def clean(m, R):
     C = CFG
-    m = ndi.binary_closing(path, iterations=max(1, round(C["close_m"] / R)))
+    m = ndi.binary_closing(m, iterations=max(1, round(C["close_m"] / R)))
     m = ndi.binary_opening(m, iterations=max(1, round(C["open_m"] / R)))
+    return drop_small(m, R)
+
+def drop_small(m, R):
     lab, n = ndi.label(m)
     if n:
         sizes = ndi.sum(m, lab, range(1, n + 1)) * R * R
-        keep = np.zeros(n + 1, bool); keep[1:] = sizes >= C["min_area_m2"]
+        keep = np.zeros(n + 1, bool); keep[1:] = sizes >= CFG["min_area_m2"]
         m = keep[lab]
     return m
 
+def fill_small_holes(m, R):
+    holes = ndi.binary_fill_holes(m) & ~m
+    hl, hn = ndi.label(holes)
+    if hn:
+        hs = ndi.sum(holes, hl, range(1, hn + 1)) * R * R
+        small = np.zeros(hn + 1, bool); small[1:] = hs < CFG["hole_m2"]; m = m | small[hl]
+    return m
+
+def smooth(m, R):
+    return ndi.gaussian_filter(m.astype(float), CFG["smooth_m"] / R) >= 0.5
+
 K8 = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]])
+
+def endpoints(sk):
+    nb = ndi.convolve(sk.astype(int), K8, mode="constant") * sk
+    return np.argwhere(sk & (nb == 1))
+
+def end_dir(sk, p, n):
+    """길 끝 p 에서 뼈대를 따라 n칸 거슬러 올라가, 바깥으로 향하는 단위 방향."""
+    seen = {tuple(p)}; cur = tuple(p); H, W = sk.shape
+    for _ in range(n):
+        nxt = None
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                q = (cur[0] + dy, cur[1] + dx)
+                if q != cur and 0 <= q[0] < H and 0 <= q[1] < W and sk[q] and q not in seen: nxt = q; break
+            if nxt: break
+        if not nxt: break
+        seen.add(nxt); cur = nxt
+    d = np.array(p, float) - np.array(cur, float); L = np.hypot(*d)
+    return d / L if L > 0 else None
+
+def bridge(m, occ, lawn, known, R):
+    """가림 때문에 끊긴 길 끝을 잇는다. 반환: 새 마스크, 이은 개수.
+    1) 서로 마주 보는 두 길 끝(방향이 반대, 28 m 이내)을 먼저 잇고
+    2) 남은 끝은 거의 곧게(±20°) 나아가 다른 길 몸통에 닿을 때만 잇는다.
+    어느 쪽이든 사이 칸 대부분이 글자·아이콘 가림이어야 하고, 잔디를 가로지르면 잇지 않는다."""
+    C = CFG; sk = prune(skeletonize(m), R)
+    halfw = ndi.distance_transform_edt(m)
+    H, W = m.shape; nmax = round(C["bridge_m"] / R); out = m.copy(); made = 0
+    occ_near = ndi.binary_dilation(occ, iterations=round(3 / R))   # 글자 줄 사이 틈까지 가림으로 봄
+    ends = []
+    for p in endpoints(sk):
+        d = end_dir(sk, p, round(C["bridge_dir_m"] / R))
+        if d is not None: ends.append((int(p[0]), int(p[1]), d))
+    def gap_ok(y, x, yy, xx):
+        rr, cc = draw_line(y, x, yy, xx); gap = ~m[rr, cc]
+        if gap.sum() == 0: return None
+        g_lawn = (lawn[rr, cc] & ~occ_near[rr, cc])[gap].mean()
+        if occ_near[rr, cc][gap].mean() < 0.5 or g_lawn > 0.3: return None
+        return rr, cc
+    def stamp(y, x, yy, xx, rr, cc, w):
+        y0, y1 = max(0, min(y, yy) - w - 1), min(H, max(y, yy) + w + 2)
+        x0, x1 = max(0, min(x, xx) - w - 1), min(W, max(x, xx) + w + 2)
+        ln = np.zeros((y1 - y0, x1 - x0), bool); ln[rr - y0, cc - x0] = True
+        out[y0:y1, x0:x1] |= ndi.binary_dilation(ln, structure=disk(w).astype(bool))
+    used = set()
+    pairs = []
+    for i, (y, x, d) in enumerate(ends):
+        for j, (yy, xx, e) in enumerate(ends[i + 1:], i + 1):
+            dist = math.hypot(yy - y, xx - x)
+            if dist == 0 or dist > nmax: continue
+            u = np.array([yy - y, xx - x]) / dist
+            if d @ u > 0.5 and e @ (-u) > 0.5: pairs.append((dist, i, j))
+    for dist, i, j in sorted(pairs):
+        if i in used or j in used: continue
+        y, x, _ = ends[i]; yy, xx, _ = ends[j]
+        g = gap_ok(y, x, yy, xx)
+        if not g: continue
+        w = max(2, int(round(min(halfw[y, x], halfw[yy, xx]))))
+        stamp(y, x, yy, xx, g[0], g[1], w); used |= {i, j}; made += 1
+    for i, (y, x, d) in enumerate(ends):
+        if i in used: continue
+        best = None
+        for ang in (0, -10, 10, -20, 20):
+            ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+            dv = (d[0] * ca - d[1] * sa, d[0] * sa + d[1] * ca)
+            left = False; hit = None
+            for k in range(1, nmax + 1):
+                yy = int(round(y + dv[0] * k)); xx = int(round(x + dv[1] * k))
+                if not (0 <= yy < H and 0 <= xx < W) or not known[yy, xx]: break
+                if not m[yy, xx]: left = True; continue
+                if left: hit = (yy, xx, k); break
+            if not hit: continue
+            g = gap_ok(y, x, hit[0], hit[1])
+            if g and (best is None or hit[2] < best[2]): best = (hit[0], hit[1], hit[2], g)
+        if best is None: continue
+        yy, xx, k, g = best
+        stamp(y, x, yy, xx, g[0], g[1], max(2, int(round(halfw[y, x])))); made += 1
+    return out, made
 
 def branches(sk):
     nb = ndi.convolve(sk.astype(int), K8, mode="constant") * sk
@@ -113,7 +261,26 @@ def segments(m, R):
     if not keep: return seeds, 0
     _, idx = ndi.distance_transform_edt(seeds == 0, return_indices=True)
     near = seeds[idx[0], idx[1]]
-    return np.where(m, near, 0), len(keep)
+    lab2 = np.where(m, near, 0)
+    return merge_islands(lab2, len(keep)), len(keep)
+
+def merge_islands(lab2, n):
+    """한 구간이 여러 조각이면 큰 조각만 남기고, 작은 조각은 가장 많이 맞닿은 이웃 구간에 붙인다."""
+    for _ in range(4):
+        changed = False
+        for k in range(1, n + 1):
+            pk = lab2 == k
+            if not pk.any(): continue
+            cl, cn = ndi.label(pk)   # 대각선으로만 닿으면 다른 조각
+            if cn < 2: continue
+            sizes = ndi.sum(pk, cl, range(1, cn + 1)); big = int(np.argmax(sizes)) + 1
+            for j in range(1, cn + 1):
+                if j == big: continue
+                piece = cl == j; ring = ndi.binary_dilation(piece) & ~piece
+                nb = lab2[ring]; nb = nb[(nb > 0) & (nb != k)]
+                if nb.size: lab2[piece] = np.bincount(nb).argmax(); changed = True
+        if not changed: break
+    return lab2
 
 def polys(mask, geo):
     X0, Y1, R = geo
@@ -123,7 +290,6 @@ def polys(mask, geo):
         if len(c) < 4: continue
         p = Polygon([(X0 + (q[1] - 1) * R, Y1 - (q[0] - 1) * R) for q in c]).buffer(0)
         if p.area > 0: outs.append(p)
-    # 바깥 경계와 구멍을 짝수-홀수 규칙으로 합성
     g = None
     for p in sorted(outs, key=lambda q: -q.area):
         g = p if g is None else g.symmetric_difference(p)
@@ -133,24 +299,41 @@ def to_ll(x, y):
     C = CFG
     return [round(C["lat0"] + y / C["m_per_deg_lat"], 7), round(C["lng0"] + x / C["m_per_deg_lng"], 7)]
 
+def rings_of(g):
+    parts = g.geoms if g.geom_type == "MultiPolygon" else [g]
+    rings = []
+    for p in parts:
+        rings.append([to_ll(x, y) for x, y in list(p.exterior.coords)[:-1]])
+        for h in p.interiors: rings.append([to_ll(x, y) for x, y in list(h.coords)[:-1]])
+    return rings
+
+def build(cap, base):
+    """캡처 → (최종 산책로 마스크, 넓은 면, 구간 라벨, 중간 산물)"""
+    rgb, known, geo = mosaic(cap, base); R = geo[2]
+    raw_path, lawn, occ = classify(rgb, known, R)
+    filled = fill_occluded(raw_path, lawn, occ, R)
+    m = clean(filled, R)
+    m, nbridge = bridge(m, occ, lawn, known, R)
+    m = drop_small(smooth(m, R), R)
+    m = fill_small_holes(m, R)
+    wide = ndi.binary_opening(m, structure=disk(round(CFG["wide_m"] / R)).astype(bool))
+    wl, wn = ndi.label(wide)
+    if wn:
+        ws = ndi.sum(wide, wl, range(1, wn + 1)) * R * R
+        keepw = np.zeros(wn + 1, bool); keepw[1:] = ws >= CFG["min_wide_m2"]; wide = keepw[wl]
+    wide = smooth(wide, R) & m
+    m_path = drop_small(m & ~wide, R)
+    seg, n = segments(m_path, R)
+    return dict(rgb=rgb, known=known, geo=geo, raw_path=raw_path, lawn=lawn, occ=occ,
+                m=m, wide=wide, seg=seg, n=n, nbridge=nbridge)
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("captures"); ap.add_argument("out"); ap.add_argument("--preview")
     a = ap.parse_args()
     cap = json.load(open(a.captures, encoding="utf-8"))
     base = a.captures.rsplit("/", 1)[0] + "/" if "/" in a.captures else ""
-    path, known, geo = build_mask(cap, base)
-    R = geo[2]
-    m = clean(path, R)
-    r = round(CFG["wide_m"] / R); yy, xx = np.mgrid[-r:r + 1, -r:r + 1]; disk = xx * xx + yy * yy <= r * r
-    wide = ndi.binary_opening(m, structure=disk)
-    wl, wn = ndi.label(wide)
-    if wn:
-        ws = ndi.sum(wide, wl, range(1, wn + 1)) * R * R
-        keepw = np.zeros(wn + 1, bool); keepw[1:] = ws >= CFG["min_wide_m2"]; wide = keepw[wl]
-    m_path = clean(m & ~ndi.binary_dilation(wide, iterations=2), R)
-    seg, n = segments(m_path, R)
-    wl, wn = ndi.label(wide)
-    halfw = ndi.distance_transform_edt(m) * R
+    B = build(cap, base); geo = B["geo"]; R = geo[2]; seg = B["seg"]; n = B["n"]
+    halfw = ndi.distance_transform_edt(B["m"]) * R
     items = []
     for k in range(1, n + 1):
         sm = seg == k
@@ -159,43 +342,30 @@ def main():
         g = g.simplify(CFG["simplify_m"], preserve_topology=True)
         if g.area < 4: continue
         ys, xs = np.nonzero(sm)
-        cx, cy = geo[0] + xs.mean() * R, geo[1] - ys.mean() * R
         sk = skeletonize(sm); w = float(np.median(halfw[sk]) * 2) if sk.any() else 0
-        parts = g.geoms if g.geom_type == "MultiPolygon" else [g]
-        rings = []
-        for p in parts:
-            rings.append([to_ll(x, y) for x, y in list(p.exterior.coords)[:-1]])
-            for h in p.interiors: rings.append([to_ll(x, y) for x, y in list(h.coords)[:-1]])
         lab_pt = g.representative_point()
-        items.append({"cx": cx, "cy": cy, "kind": "산책로", "width_m": round(w, 1), "area_m2": round(g.area),
-                      "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings})
+        items.append({"cx": geo[0] + xs.mean() * R, "cy": geo[1] - ys.mean() * R, "kind": "산책로",
+                      "width_m": round(w, 1), "area_m2": round(g.area), "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings_of(g)})
     wides = []
+    wl, wn = ndi.label(B["wide"])
     for k in range(1, wn + 1):
         g = polys(wl == k, geo)
         if g is None or g.is_empty: continue
         g = g.simplify(CFG["simplify_m"], preserve_topology=True)
-        parts = g.geoms if g.geom_type == "MultiPolygon" else [g]
-        rings = []
-        for p in parts:
-            rings.append([to_ll(x, y) for x, y in list(p.exterior.coords)[:-1]])
-            for h in p.interiors: rings.append([to_ll(x, y) for x, y in list(h.coords)[:-1]])
         lab_pt = g.representative_point(); c = g.centroid
-        wides.append({"cx": c.x, "cy": c.y, "kind": "넓은 면", "area_m2": round(g.area), "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings})
-    wides.sort(key=lambda s: (-math.floor(s["cy"] / 40), s["cx"]))
-    for i, s in enumerate(wides, 1):
-        s["id"] = "W%d" % i; del s["cx"]; del s["cy"]
-    # 번호: 북쪽 띠(40 m)부터, 띠 안에서는 서쪽부터
-    items.sort(key=lambda s: (-math.floor(s["cy"] / 40), s["cx"]))
-    for i, s in enumerate(items, 1):
-        s["id"] = "P%d" % i; del s["cx"]; del s["cy"]
-    out = {"note": "카카오맵 일반 지도 화면 색으로 자동 추출한 산책로 면. tools/extract_paths.py로 다시 만들 수 있음.",
-           "params": CFG, "level": cap["level"], "count": len(items), "segments": items + wides}
+        wides.append({"cx": c.x, "cy": c.y, "kind": "넓은 면", "area_m2": round(g.area), "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings_of(g)})
+    for lst, pre in ((items, "P"), (wides, "W")):
+        lst.sort(key=lambda s: (-math.floor(s["cy"] / 40), s["cx"]))   # 북쪽 띠(40 m)부터, 띠 안에서는 서쪽부터
+        for i, s in enumerate(lst, 1):
+            s["id"] = "%s%d" % (pre, i); del s["cx"]; del s["cy"]
+    out = {"note": "카카오맵 일반 지도 화면 색으로 자동 추출한 산책로 면(2판). tools/extract_paths.py로 다시 만들고 tools/check_paths.py로 검사함.",
+           "params": CFG, "level": cap["level"], "count": len(items), "bridges": B["nbridge"], "segments": items + wides}
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print("segments", len(items), "wide", len(wides), "total area m2", sum(s["area_m2"] for s in items))
+    print("segments", len(items), "wide", len(wides), "bridges", B["nbridge"], "total area m2", sum(s["area_m2"] for s in items))
     if a.preview:
-        rgb = np.zeros(m.shape + (3,), np.uint8); rgb[known] = (235, 235, 235); rgb[m] = (120, 170, 90)
+        rgb = np.zeros(B["m"].shape + (3,), np.uint8); rgb[B["known"]] = (235, 235, 235); rgb[B["m"]] = (120, 170, 90)
         rng = np.random.RandomState(1); cols = rng.randint(60, 230, (n + 1, 3)); cols[0] = 0
-        rgb[seg > 0] = cols[seg[seg > 0]]; rgb[wide] = (250, 200, 120)
+        rgb[seg > 0] = cols[seg[seg > 0]]; rgb[B["wide"]] = (250, 200, 120); rgb[B["occ"] & ~B["m"]] = (200, 60, 60)
         Image.fromarray(rgb).save(a.preview)
 
 if __name__ == "__main__":
