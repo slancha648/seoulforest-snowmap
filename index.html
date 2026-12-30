@@ -107,6 +107,10 @@ body.drawing .glab{pointer-events:none}
 #cbox{position:absolute;top:10px;left:10px;z-index:6;width:min(360px,calc(100% - 20px));background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;box-shadow:0 4px 18px rgba(0,0,0,.28)}
 #cbox .cname{font-size:17px;margin:0 0 8px}
 .ctools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ctools button{min-height:40px;padding:6px 12px}
+.copt{margin:8px 0 0}.copt .cl{font-size:13px;color:var(--mute);margin:0 0 3px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:4px}.chips button{min-height:34px;padding:4px 9px;font-size:14px;border-radius:16px}
+.chips button[aria-pressed=true]{background:#1a5fd0;color:#fff;border-color:#1a5fd0}
+#cAmt{width:100%;margin-top:4px}
 #cPen[aria-pressed=true]{background:#e8251a;color:#fff;border-color:#e8251a}
 .penhint{margin:6px 0 0;font-size:14px;color:#e8251a;font-weight:700}
 #toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:7;background:#111;color:#fff;padding:8px 14px;border-radius:20px;font-size:15px}
@@ -117,7 +121,7 @@ body.drawing .glab{pointer-events:none}
 <header class="band">
  <div class="wrap">
   <h1>서울숲 제설 지도</h1>
-  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. 한 줄 쓰고 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요.</p>
+  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. ①②만 눌러 고르고 필요하면 한 줄 쓴 뒤 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요.</p>
   <div class="top solo">
    <div>
     <div class="mapbox">
@@ -126,7 +130,11 @@ body.drawing .glab{pointer-events:none}
       <div id="pen" role="application" aria-label="그리기 영역" hidden></div>
       <div id="cbox" hidden>
        <p class="cname" id="cName"></p>
-       <input id="cText" type="text" maxlength="200" aria-label="코멘트" placeholder="한 줄 코멘트 (예: 더 북쪽으로 / 삭제) 후 Enter">
+       <input id="cText" type="text" maxlength="200" aria-label="코멘트" placeholder="한 줄 코멘트 (안 써도 돼요) 후 Enter">
+       <div class="copt"><p class="cl">① 어떻게 고칠까요</p><div class="chips" id="chK" role="group" aria-label="수정 종류"></div></div>
+       <div class="copt"><p class="cl">② 찍은 점·그림의 뜻</p><div class="chips" id="chM" role="group" aria-label="점·그림의 뜻"></div></div>
+       <div class="copt" id="cPartW" hidden><p class="cl">정원의 어느 부분이요</p><div class="chips" id="chP" role="group" aria-label="어느 부분"></div></div>
+       <div class="copt"><p class="cl">③ 얼마나 (안 골라도 돼요)</p><div class="chips" id="chA" role="group" aria-label="얼마나"></div><input id="cAmt" type="text" maxlength="40" aria-label="얼마나 직접 적기" placeholder="직접 적기 (예: 약 10m, 80%)"></div>
        <p class="penhint" id="penHint" hidden>지도 위를 눌러 점을 찍거나 끌어서 선을 그리세요. 잘못 찍으면 ↶ 점 하나 취소.</p>
        <div class="ctools">
         <button type="button" id="cSave" class="primary">저장</button>
