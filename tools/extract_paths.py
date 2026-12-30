@@ -25,6 +25,7 @@ captures.json 예시 (캡처 원본은 공개 저장소에 올리지 않는다)
   - 경계를 1 m 정도 부드럽게 다듬는다(구불거림 제거).
 """
 import json, math, argparse
+from regularize import regularize_mask
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
@@ -40,6 +41,8 @@ CFG = {
     "occ_max_m2": 700,             # 이보다 작은 '다른 색' 덩어리는 글자·아이콘 가림으로 봄
     "occ_max_span_m": 45,
     "occ_small_m2": 120,           # 이보다 작고 가늘면 진한 칸이 없어도 가림(흰 선·글자 테두리 등)
+    "halo_m": 1.5, "halo_core_m": 1.25,  # 구조물 둘레 번짐: 1.5 m 안에서 폭 2.5 m 미만이면 뺌
+    "straighten": True,            # 테두리를 직선·각진 모서리로 펴기(tools/regularize.py)
     "occ_line_w_m": 1.5,           # 진한 칸 없는 작은 덩어리는 폭이 이 이하일 때만 가림. 더 넓으면 파고라·화장실 같은 구조물
     "dark_sum": 450,               # R+G+B 가 이보다 작으면 '진한 칸'(글자 획·아이콘)
     "occ_dark_share": 0.03,        # 큰 덩어리는 진한 칸이 이만큼 섞여야 글자로 봄(흰 건물 제외)
@@ -321,11 +324,24 @@ def build(cap, base):
     # 흰 선(구장 테두리·주차선 등)의 번진 가장자리는 산책로 색과 같아 보인다. 가는 조각은 길에서 뺀다.
     thin = raw_path & ~ndi.binary_opening(raw_path, iterations=max(1, round(CFG["thin_m"] / R)))
     raw_path = raw_path & ~thin; lawn = lawn | thin
+    # 파고라·화장실 같은 작은 구조물 둘레의 산책로 색 테두리(번짐)는 길이 아니다: 구조물 1.5 m 안의 폭 2.5 m 미만 부분은 뺀다
+    other = known & ~raw_path & ~lawn & ~occ
+    ol, on = ndi.label(other, structure=np.ones((3, 3)))
+    if on:
+        osz = ndi.sum(other, ol, range(1, on + 1)) * R * R
+        small = np.zeros(on + 1, bool); small[1:] = osz <= CFG["occ_max_m2"]
+        struct = small[ol]
+        near_s = ndi.binary_dilation(struct, iterations=round(CFG["halo_m"] / R))
+        core = ndi.binary_opening(raw_path, structure=disk(round(CFG["halo_core_m"] / R)).astype(bool))
+        halo = raw_path & near_s & ~core
+        raw_path = raw_path & ~halo; lawn = lawn | halo
     filled = fill_occluded(raw_path, lawn, occ, R)
     m = clean(filled, R)
     m, nbridge = bridge(m, occ, lawn, known, R)
     m = drop_small(smooth(m, R), R)
     m = fill_small_holes(m, R)
+    if CFG["straighten"]:
+        m = drop_small(regularize_mask(m, geo)[0], R)
     wide = ndi.binary_opening(m, structure=disk(round(CFG["wide_m"] / R)).astype(bool))
     wl, wn = ndi.label(wide)
     if wn:
