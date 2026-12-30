@@ -25,6 +25,7 @@ const parsePath=s=>String(s||'').split('/').map(x=>x.trim().split(/\s+/).map(Num
 
 async function load(name){const r=await fetch(encodeURIComponent(name)+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(name+' 읽기 실패');return parseCSV(await r.text())}
 
+let paths=[];
 let shapes=[],points=[],teams=[],orig='',cur=0,map=null,editing=false;
 let objs=[],sel=null,draw=null,handles=[];
 
@@ -51,7 +52,7 @@ function renderLists(){
   const nn=v=>Math.round(v).toLocaleString('ko-KR');let gt=0;
   if($('gardens'))$('gardens').innerHTML=!gard.length?'<p class="empty">정원이 없어요.</p>':'<table><thead><tr><th>번호</th><th class="name">정원</th><th class="name">분류</th><th>면적(㎡)</th><th class="name">코멘트</th></tr></thead><tbody>'+gard.map(s=>{const v=measure(s);gt+=v;return `<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}<br><small>${esc(s.memo.split(' · ').slice(1).join(' · '))}</small></td><td class="name">${esc(gcat(s))}</td><td>${nn(v)}</td><td class="name">${esc(ctxt(s))}</td></tr>`}).join('')+`<tr class="tot"><td></td><td class="name">합계 ${gard.length}곳</td><td></td><td>${nn(gt)}</td><td></td></tr>`+(green.length?'<tr class="sub"><td></td><td class="name" colspan="4">녹지대 (정원 아님, 합계에서 뺌)</td></tr>'+green.map(s=>`<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}</td><td class="name">녹지대</td><td>${nn(measure(s))}</td><td class="name">${esc(ctxt(s))}</td></tr>`).join(''):'')+'</tbody></table>';
   if($('gardens'))$('gardens').querySelectorAll('tr[data-g]').forEach(tr=>tr.addEventListener('click',()=>{const s=shapes.find(x=>x.id===tr.dataset.g);if(!s)return;if(map){const p=s.path.reduce((a,q)=>[a[0]+q[0]/s.path.length,a[1]+q[1]/s.path.length],[0,0]);map.setCenter(new kakao.maps.LatLng(p[0],p[1]))}openC(s);$('kmap').scrollIntoView({block:'start'})}));
-  if(gall.length){const liveK=new Set(gall.map(ckey));let pr=0;for(const k in cmt)if(!liveK.has(k)){delete cmt[k];pr++}if(pr)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}}
+  if(gall.length){const liveK=new Set(gall.concat(paths).map(ckey));let pr=0;for(const k in cmt)if(!liveK.has(k)){delete cmt[k];pr++}if(pr)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}}
   $('cCount').textContent=Object.keys(cmt).length;
   const titles=['','1순위 진입·중앙축','2순위 시설 연결로','3순위 숲 안쪽 구역'];
   $('list').innerHTML=!snow.length?'<p class="empty">아직 그린 길·구역이 없어요. 지도 아래 지도 편집을 눌러 그려 주세요.</p>':[1,2,3].map(p=>`<div class="pri" style="--c:${col(p)}"><h2 style="font-size:22px">${titles[p]}</h2>`+sorted.filter(s=>s.pri===p).map(s=>`<div class="seg" id="L${s.id}" style="--c:${col(p)}"><div class="n">${esc(s.no)}</div><div><div class="t">${esc(s.name)} · ${esc(s.team)}조</div><div class="d">${esc(s.memo)} · ${s.kind} ${fmt(s,measure(s))}<br>장비: ${esc(s.eq)}</div></div>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">카카오맵</a>`:''}</div>`).join('')+'</div>').join('');
@@ -73,6 +74,13 @@ const ANCH={'위':[.5,1.4],'아래':[.5,-.5],'왼쪽':[1.08,.5],'오른쪽':[-.0
 function drawMap(){
   if(!map)return;const k=kakao.maps,LL=p=>new k.LatLng(p[0],p[1]);
   objs.forEach(o=>o.setMap(null));objs=[];
+  if($('wOn')&&$('wOn').checked)for(const s of paths){
+    const on=csel===s,c=s.wide?'#d9480f':'#e8590c';
+    const o=new k.Polygon({path:s.rings.map(r=>r.map(LL)),strokeWeight:on?3:1,strokeColor:on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.wide?.12:.32),zIndex:0});
+    o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
+    if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(draw)return;openC(s)});
+      const lo=new k.CustomOverlay({position:LL(s.label),content:d,xAnchor:.5,yAnchor:.5,zIndex:2});lo.setMap(map);objs.push(lo)}
+  }
   for(const s of shapes){
     const gd=s.kind==='정원';
     if(cur&&!gd&&s.pri!==cur)continue;
@@ -232,6 +240,7 @@ $('cCopy').addEventListener('click',async()=>{keepCur();const g=shapes.filter(s=
 
 
 if($('gOn'))$('gOn').addEventListener('change',()=>drawMap());
+if($('wOn'))$('wOn').addEventListener('change',()=>drawMap());
 if($('pOn'))$('pOn').addEventListener('change',()=>drawMap());
 function boot(key){
   const sc=document.createElement('script');
@@ -258,6 +267,8 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
     if(d&&d.base===orig&&d.csv&&d.csv!==orig){shapes=fromRows(parseCSV(d.csv));$('draft').hidden=false;if($('adv'))$('adv').open=true}
     else{try{localStorage.removeItem(DRAFT)}catch(e){};shapes=fromRows(parseCSV(orig))}
   }catch(e){$('list').textContent='자료 파일을 읽지 못했어요: '+e.message}
+  try{const pj=await fetch(encodeURIComponent('산책로.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());
+    paths=pj.segments.map(p=>{const w=p.kind==='넓은 면';return {id:'path_'+p.id,no:p.id,name:w?'넓은 면(광장·운동장)':'산책로',kind:'산책로',wide:w,memo:(w?'넓은 면':'산책로')+' · '+(w?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
   renderLists();
   let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
   if(k0)boot(k0);else $('keybox').classList.add('on');
