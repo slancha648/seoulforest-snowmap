@@ -266,7 +266,7 @@ body.drawing .glab{pointer-events:none}
      </div>
      <div class="gbar">
       <span class="gchip"><i style="background:#2b7bd6"></i>작가정원</span><span class="gchip"><i style="background:#5f9e2f"></i>참여정원</span><span class="gchip"><i style="background:#e0607a"></i>동행정원</span><span class="gchip"><i style="background:#f08c1a"></i>매력정원</span><span class="gchip"><i style="background:#8a63c2"></i>기타</span><span class="gchip"><i style="background:#7d9a7d"></i>녹지대</span>
-      <label class="chk" for="gOn"><input type="checkbox" id="gOn" checked> 정원 보이기</label><label class="chk" for="wOn" title="카카오맵 화면 색으로 자동으로 딴 산책로예요. 구간을 누르면 P번호로 코멘트를 남길 수 있어요."><input type="checkbox" id="wOn"> 산책로(검토용)</label><label class="chk" for="qOn" id="qLab" hidden title="프로그램이 스스로 찾은 의심 지점이에요(끊김·구불거림·잔디 침범·잔디 띠 건넘·구조물 덮임·떨어진 포장면·사진 끝 잘림·빠진 길 등). 빨간 원의 이름표를 누르면 이유가 보여요."><input type="checkbox" id="qOn"> 자동 검사 표시(<span id="qCnt">0</span>)</label>
+      <label class="chk" for="gOn"><input type="checkbox" id="gOn" checked> 정원 보이기</label><label class="chk" for="wOn" title="카카오맵 화면 색으로 자동으로 딴 산책로예요. 구간을 누르면 P번호로 코멘트를 남길 수 있어요."><input type="checkbox" id="wOn"> 산책로(검토용)</label><label class="chk" for="dOn" title="데크(갈색)·데크길·보행가교 같은 다리(보라색)"><input type="checkbox" id="dOn" checked> 데크·다리</label><label class="chk" for="uOn" title="업무구분도에만 있고 이름·경계가 확실하지 않은 칸이에요. 이름을 아시면 코멘트로 알려 주세요."><input type="checkbox" id="uOn"> 이름 확인 필요 구역</label><label class="chk" for="qOn" id="qLab" hidden title="프로그램이 스스로 찾은 의심 지점이에요(끊김·구불거림·잔디 침범·잔디 띠 건넘·구조물 덮임·떨어진 포장면·사진 끝 잘림·빠진 길 등). 빨간 원의 이름표를 누르면 이유가 보여요."><input type="checkbox" id="qOn"> 자동 검사 표시(<span id="qCnt">0</span>)</label>
             <label class="chk" for="pOn"><input type="checkbox" id="pOn" checked> 지점 이름</label>
      </div>
     </div>
@@ -398,8 +398,9 @@ body.drawing .glab{pointer-events:none}
  <div class="wrap">
   <h2>이 지도로 할 수 있는 것</h2>
   <ul class="rules">
-   <li><b>정원과 관리 구분</b>: 정원 74곳의 자리·면적과 작가·참여·동행·매력정원 구분을 색으로 봅니다. 정원을 누르면 정보가 나와요.</li>
-   <li><b>산책로·데크·다리</b>: '산책로' 칸을 켜면 길, 데크(갈색), 다리가 보여요.</li>
+   <li><b>정원과 관리 구분</b>: 정원마다 자리·면적과 작가·참여·동행·매력정원 구분을 색으로 봅니다. 정원을 누르면 정보가 나와요.</li>
+   <li><b>산책로·데크·다리</b>: 데크(갈색)와 다리(보라색)는 처음부터 보이고, '산책로' 칸을 켜면 길이 보여요.</li>
+   <li><b>확인이 필요한 곳</b>: 점선 정원은 자리를 아직 확인 중인 곳이고, '이름 확인 필요 구역'을 켜면 이름을 모르는 칸이 회색 점선으로 보여요.</li>
    <li><b>현장 문제 공유</b>: 📍 현장에서 사진을 찍어 올리면 그 자리에 표시되고, 같이 일하는 사람이 모두 봅니다. 해결을 누르면 지도에서 사라지고 누가 언제 해결했는지 내역이 남아요.</li>
   </ul>
   <h2>쓰는 법</h2>

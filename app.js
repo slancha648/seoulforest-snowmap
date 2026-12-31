@@ -79,11 +79,13 @@ const ANCH={'위':[.5,1.4],'아래':[.5,-.5],'왼쪽':[1.08,.5],'오른쪽':[-.0
 function drawMap(){
   if(!map)return;const k=kakao.maps,LL=p=>new k.LatLng(p[0],p[1]);
   objs.forEach(o=>o.setMap(null));objs=[];
-  if($('wOn')&&$('wOn').checked)for(const s of paths){
-    const on=csel===s,c=s.sep?'#868e96':s.dk?'#a5662b':s.br?'#5f3dc4':s.wide?'#0b7285':'#0c8599';
-    const o=new k.Polygon({path:s.rings.map(r=>r.map(LL)),strokeWeight:on?3:(s.sep?2:1),strokeColor:on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide||s.sep?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.sep?.08:s.wide?.12:.32),zIndex:0});
+  for(const s of paths){
+    const lay=s.z?'uOn':(s.dk||s.br)?'dOn':'wOn';   // 데크·다리와 이름 확인 구역은 산책로와 따로 켜고 끔
+    if(!($(lay)&&$(lay).checked)&&csel!==s)continue;
+    const on=csel===s,c=s.z?'#868e96':s.sep?'#868e96':s.dk?'#a5662b':s.br?'#5f3dc4':s.wide?'#0b7285':'#0c8599';
+    const o=new k.Polygon({path:s.rings.map(r=>r.map(LL)),strokeWeight:on?3:(s.sep||s.z?2:1),strokeColor:on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide||s.sep||s.z?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.sep?.08:s.z?.1:s.wide?.12:.32),zIndex:0});
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
-    if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(s.br||s.dk?' '+s.name:'')+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;openC(s)});
+    if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.z?s.name:s.no+(s.br||s.dk?' '+s.name:'')+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;openC(s)});
       const lo=new k.CustomOverlay({position:LL(s.label),content:d,xAnchor:.5,yAnchor:.5,zIndex:2});lo.setMap(map);objs.push(lo)}
   }
   if(qa&&$('qOn')&&$('qOn').checked&&$('wOn')&&$('wOn').checked)for(const q of qa.issues){
@@ -97,7 +99,8 @@ function drawMap(){
     if(cur&&!gd&&s.pri!==cur)continue;
     if(gd&&$('gOn')&&!$('gOn').checked&&!(sel&&sel.id===s.id))continue;
     const on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=gd&&s.parts?s.parts.map(r=>r.map(LL)):s.path.map(LL);let o;
-    if(gd)o=new k.Polygon({path,strokeWeight:on?4:2,strokeColor:c,strokeOpacity:1,fillColor:c,fillOpacity:OUTL?0:(on?.65:.5)});
+    const unsure=gd&&/위치 확인 필요/.test(s.memo);   // 자리가 확실하지 않은 정원은 점선·옅은 색
+    if(gd)o=new k.Polygon({path,strokeWeight:on?4:(unsure?3:2),strokeColor:c,strokeOpacity:1,strokeStyle:unsure&&!on?'shortdash':'solid',fillColor:c,fillOpacity:OUTL?0:(on?.65:unsure?.22:.5)});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
     else o=new k.Polygon({path,strokeWeight:on?4:3,strokeColor:c,strokeOpacity:.9,strokeStyle:on?'solid':'dash',fillColor:c,fillOpacity:on?.3:.15});
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
@@ -105,7 +108,7 @@ function drawMap(){
     if(s.kind==='길'){const m=s.path.length>2?s.path[Math.floor(s.path.length/2)]:[(s.path[0][0]+s.path[1][0])/2,(s.path[0][1]+s.path[1][1])/2];la=m[0];lo=m[1]}
     else{s.path.forEach(p=>{la+=p[0];lo+=p[1]});la/=s.path.length;lo/=s.path.length}
     if(gd&&cmt[ckey(s)]&&s!==csel){const cd=document.createElement('div');cd.className='cbadge';cd.textContent='💬';const co=new k.CustomOverlay({position:new k.LatLng(la,lo),content:cd,xAnchor:.5,yAnchor:1.4,zIndex:4});co.setMap(map);objs.push(co)}
-    if(gd){if(map.getLevel()>2&&!on)continue;const g=document.createElement('div');g.className='glab';g.textContent=s.name;g.addEventListener('click',()=>{if(LOCK)return;if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
+    if(gd){if(map.getLevel()>2&&!on)continue;const g=document.createElement('div');g.className='glab';g.textContent=s.name+(unsure?' (위치 확인 필요)':'');g.addEventListener('click',()=>{if(LOCK)return;if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
       const gl=new k.CustomOverlay({position:new k.LatLng(la,lo),content:g,xAnchor:.5,yAnchor:.5,zIndex:3});gl.setMap(map);objs.push(gl);continue}
     const d=document.createElement('div');d.className='badge';d.style.background=c;d.textContent=s.no;
     d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
@@ -264,7 +267,7 @@ $('cCopy').addEventListener('click',async()=>{keepCur();const g=shapes.filter(s=
 
 
 if($('gOn'))$('gOn').addEventListener('change',()=>drawMap());
-if($('wOn'))$('wOn').addEventListener('change',()=>drawMap());
+['wOn','dOn','uOn'].forEach(i=>{if($(i))$(i).addEventListener('change',()=>drawMap())});
 if($('qOn'))$('qOn').addEventListener('change',()=>drawMap());
 if($('pOn'))$('pOn').addEventListener('change',()=>drawMap());
 function boot(key){
@@ -273,7 +276,7 @@ function boot(key){
   sc.onload=()=>kakao.maps.load(()=>{
     $('keybox').classList.remove('on');
     const CLEAN=QS.has('clean');   // 산책로 추출용 캡처: 정원·산책로·검사 표시와 지도 버튼을 모두 숨김
-    if(CLEAN)['gOn','wOn','qOn','pOn'].forEach(i=>{if($(i))$(i).checked=false});
+    if(CLEAN)['gOn','wOn','dOn','uOn','qOn','pOn'].forEach(i=>{if($(i))$(i).checked=false});
     if(QS.has('qa')&&!CLEAN){['qLab','qNote'].forEach(i=>{if($(i))$(i).hidden=false});if($('qOn'))$('qOn').checked=true}   // 자동 검사 표시는 ?qa=1 주소로 열 때만(관리자용)
     const cq=(QS.get('c')||'').split(',').map(Number),lq=+QS.get('lv');
     map=new kakao.maps.Map($('kmap'),{center:new kakao.maps.LatLng(cq.length==2&&cq.every(isFinite)?cq[0]:37.5450,cq.length==2&&cq.every(isFinite)?cq[1]:127.0390),level:lq>0?lq:3});
@@ -297,6 +300,8 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
   }catch(e){$('list').textContent='자료 파일을 읽지 못했어요: '+e.message}
   try{const pj=await fetch(encodeURIComponent('산책로.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());
     paths=pj.segments.map(p=>{const w=p.kind==='넓은 면',sp=p.kind==='떨어진 포장면',br=p.kind==='다리',dk=p.kind==='데크'||p.kind==='데크길',nm=dk?(p.name||p.kind):br?(p.name||'다리'):sp?'떨어진 포장면(산책로 아님)':w?(p.surface==='무대'?'넓은 면(무대)':'넓은 면(광장·운동장)'):'산책로';return {id:'path_'+p.id,no:p.id,name:nm,kind:'산책로',wide:w,sep:sp,br:br,dk:dk,memo:nm+' · '+(w||sp||br||dk?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
+  try{const zj=await fetch(encodeURIComponent('확인구역.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());   // 업무구분도에만 있고 이름이 불분명한 칸
+    paths=paths.concat(zj.zones.map(z=>({id:'zone_'+z.id,no:z.id,name:z.name,kind:'산책로',z:true,memo:'이름 확인 필요 구역 · 면적 약 '+z.area_m2+'㎡',path:z.rings[0],rings:z.rings,label:z.label})))}catch(e){}
   try{GI=await fetch(encodeURIComponent('정원정보.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json())||{}}catch(e){GI={}}giCount();
   try{qa=await fetch(encodeURIComponent('산책로_검사.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if($('qCnt'))$('qCnt').textContent=qa.issues.length}catch(e){qa=null}
   renderLists();
