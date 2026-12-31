@@ -305,4 +305,5 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
 })();
 if(cGone&&$('cMsg'))$('cMsg').textContent='반영이 끝난 정원 '+cGone+'곳의 코멘트·그림은 지웠어요.';
 if($('lockBtn')){$('lockBtn').addEventListener('click',()=>setLock(!LOCK));setLock(LOCK)}
+window.SF={get map(){return map},toast,simplify,get locked(){return LOCK}};
 })();

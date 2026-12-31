@@ -11,6 +11,29 @@
 #kmap{width:100%;height:min(70vh,620px)}
 #lockBtn{position:absolute;right:8px;bottom:28px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
 #lockBtn[aria-pressed="true"]{background:#212529;color:#fff;border-color:#212529}
+#fBtn{position:absolute;left:8px;bottom:28px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
+#fBtn[aria-pressed="true"]{background:#1864ab;color:#fff;border-color:#1864ab}
+#fpad{position:absolute;inset:0;z-index:7;cursor:crosshair;touch-action:none}
+#fbox{position:absolute;left:8px;right:8px;bottom:80px;z-index:21;max-height:58%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);font-size:15px}
+#fbox .frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+#fbox .frow b{font-size:16px}
+#fbox button,#fbox select,#fbox input[type=text]{min-height:40px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
+#fbox button.primary{background:#1864ab;color:#fff;border-color:#1864ab}
+#fbox button[aria-pressed="true"]{background:#e8590c;color:#fff;border-color:#e8590c}
+#fbox input[type=text]{flex:1;min-width:120px}
+#fClose{margin-left:auto}
+.fnote{color:#495057;font-size:13px}
+.fchk{display:inline-flex;align-items:center;gap:4px;min-height:36px}
+.fsec{border-top:1px solid #dee2e6;margin-top:6px;padding-top:4px}
+.fh{margin:2px 0;font-weight:700}
+#fList{list-style:none;margin:2px 0;padding:0;max-height:140px;overflow:auto}
+#fList li{display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px dashed #e9ecef;font-size:14px}
+#fList li span{flex:1}
+#fList li button{min-height:32px;padding:0 8px}
+#fArea{width:100%;min-height:90px}
+.fme{width:16px;height:16px;border-radius:50%;background:#1c7ed6;border:3px solid #fff;box-shadow:0 0 0 2px #1c7ed6}
+.fpt{background:#fff;border:2px solid #e8590c;border-radius:10px;padding:1px 6px;font:600 12px/1.3 sans-serif;color:#212529;white-space:nowrap}
+.fdot{width:10px;height:10px;border-radius:50%;background:#e8590c;border:2px solid #fff}
 .keybox{padding:16px;display:none}.keybox.on{display:block}
 .ov{background:var(--bg);color:var(--ink);border:2px solid #111;border-radius:6px;padding:2px 7px;font:600 13px "Noto Sans KR",sans-serif;white-space:nowrap}
 .badge{width:30px;height:30px;border-radius:50%;color:#fff;display:grid;place-items:center;font:800 15px "Noto Sans KR",sans-serif;border:3px solid #fff;box-shadow:0 1px 4px #0006;cursor:pointer}
@@ -139,6 +162,23 @@ body.drawing .glab{pointer-events:none}
     <div class="mapbox">
      <div class="mwrap">
       <div id="kmap"></div>
+      <button type="button" id="fBtn" aria-pressed="false" title="현장에서 내 위치를 보며 걸은 길·구조물을 기록해요">📍 현장</button>
+      <div id="fpad" hidden></div>
+      <div id="fbox" hidden>
+       <div class="frow"><b>📍 현장 기록</b><span id="fGps" class="fnote">위치 꺼짐</span><button type="button" id="fClose" aria-label="닫기">✕</button></div>
+       <div class="frow"><button type="button" id="fLoc">내 위치 켜기</button><label class="fchk"><input type="checkbox" id="fFollow" checked> 내 위치 따라가기</label></div>
+       <div class="fsec"><p class="fh">걸은 길</p>
+        <div class="frow"><button type="button" id="fTrk" class="primary">기록 시작</button><span id="fTrkInfo" class="fnote"></span></div></div>
+       <div class="fsec"><p class="fh">구조물 추가</p>
+        <div class="frow"><select id="fKind" aria-label="종류"><option>벤치</option><option>파고라</option><option>급수전</option><option>스프링클러·관수</option><option>안내판</option><option>조명</option><option>쓰레기통</option><option>화장실</option><option>나무</option><option>화단</option><option>포장·광장</option><option>길</option><option>기타</option></select>
+         <input id="fName" type="text" maxlength="60" placeholder="이름·메모 (안 써도 돼요)" aria-label="이름·메모"></div>
+        <div class="frow" role="radiogroup" aria-label="모양"><label class="fchk"><input type="radio" name="fShape" value="점" checked> 점</label><label class="fchk"><input type="radio" name="fShape" value="선"> 선</label><label class="fchk"><input type="radio" name="fShape" value="면"> 면</label></div>
+        <div class="frow"><button type="button" id="fHere">내 위치 찍기</button><button type="button" id="fTap" aria-pressed="false">지도 눌러 찍기</button><button type="button" id="fUndo">↶</button><button type="button" id="fSave" class="primary">저장</button></div>
+        <p id="fDraft" class="fnote"></p></div>
+       <div class="fsec"><p class="fh">기록 <span id="fCnt">0</span>건</p><ul id="fList"></ul>
+        <div class="frow"><button type="button" id="fCopy" class="primary">현장 기록 모아서 복사</button></div>
+        <textarea id="fArea" readonly hidden></textarea></div>
+      </div>
       <button type="button" id="lockBtn" aria-pressed="false" title="켜면 지도 이동·확대만 되고 정원·구간이 눌리지 않아요">🔓 잠금</button>
       <div id="pen" role="application" aria-label="그리기 영역" hidden></div>
       <div id="cbox" hidden>
@@ -323,5 +363,6 @@ body.drawing .glab{pointer-events:none}
 
 <script>document.write('<script src="key.js?t='+Date.now()+'"><\/script>')</script>
 <script>document.write('<script src="app.js?t='+Date.now()+'"><\/script>')</script>
+<script>document.write('<script src="field.js?t='+Date.now()+'"><\/script>')</script>
 </body>
 </html>
