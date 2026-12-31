@@ -37,7 +37,9 @@ from shapely.geometry import Polygon
 CFG = {
     "lawn_rgb": [195, 218, 176],   # 잔디(바탕 초록)
     "path_rgb": [208, 226, 194],   # 공원 안 산책로(연한 초록)
-    "grad_tol": 8,                 # 잔디~산책로 사이 색(경계 번짐)으로 볼 허용치
+    "grad_tol": 8,
+    "plaza_rgb": [[197, 213, 184]], "plaza_tol": 6,   # 무대·광장 빗금 면 색(야외무대). 산책로로 보고 넓은 면으로 나눔
+    "net_min_m2": 2000,            # 이보다 작고 다른 길과 잔디로 떨어진 산책로 색 덩어리는 '떨어진 포장면'(무대 뒤 공간 등)                 # 잔디~산책로 사이 색(경계 번짐)으로 볼 허용치
     "occ_max_m2": 700,             # 이보다 작은 '다른 색' 덩어리는 글자·아이콘 가림으로 봄
     "occ_max_span_m": 45,
     "occ_small_m2": 120,           # 이보다 작고 가늘면 진한 칸이 없어도 가림(흰 선·글자 테두리 등)
@@ -96,6 +98,10 @@ def classify(rgb, known, R):
     tc = np.clip(t, 0, 1); proj = L + tc[..., None] * v
     on_grad = (np.abs(rgb - proj).sum(-1) <= C["grad_tol"]) & (t > -0.3) & (t < 1.3) & known
     path = on_grad & (t >= 0.5); lawn = on_grad & (t < 0.5)
+    plaza = np.zeros_like(path)
+    for pc in C["plaza_rgb"]: plaza |= np.abs(rgb - np.array(pc)).sum(-1) <= C["plaza_tol"]
+    plaza &= known & ~on_grad
+    path = path | plaza; on_grad = on_grad | plaza
     other = known & ~on_grad
     lab, n = ndi.label(other, structure=np.ones((3, 3)))
     occ = np.zeros_like(other)
@@ -322,6 +328,7 @@ def build(cap, base):
     rgb, known, geo = mosaic(cap, base); R = geo[2]
     raw_path, lawn, occ = classify(rgb, known, R)
     # 흰 선(구장 테두리·주차선 등)의 번진 가장자리는 산책로 색과 같아 보인다. 가는 조각은 길에서 뺀다.
+    lawn_true = lawn & ~ndi.binary_dilation(occ, iterations=round(3 / R))   # 바탕 지도에서 확실한 잔디(글자·아이콘 3 m 안 제외)
     thin = raw_path & ~ndi.binary_opening(raw_path, iterations=max(1, round(CFG["thin_m"] / R)))
     raw_path = raw_path & ~thin; lawn = lawn | thin
     # 파고라·화장실 같은 작은 구조물 둘레의 산책로 색 테두리(번짐)는 길이 아니다: 구조물 1.5 m 안의 폭 2.5 m 미만 부분은 뺀다
@@ -338,10 +345,19 @@ def build(cap, base):
     filled = fill_occluded(raw_path, lawn, occ, R)
     m = clean(filled, R)
     m, nbridge = bridge(m, occ, lawn, known, R)
-    m = drop_small(smooth(m, R), R)
+    m = smooth(m, R)
+    # 다듬기·메우기는 좁은 잔디 띠(1 m 안팎)를 메워 떨어진 면을 길에 붙인다. 바탕 지도에서 확실한 잔디 칸은 다시 뺀다
+    m = drop_small(m & ~lawn_true, R)
     m = fill_small_holes(m, R)
     if CFG["straighten"]:
         m = drop_small(regularize_mask(m, geo)[0], R)
+    # 다른 길과 잔디로 떨어진 작은 산책로 색 덩어리는 산책로가 아니라 '떨어진 포장면'(무대 뒤 운영 공간 등)
+    edge_zone = ~ndi.binary_erosion(np.pad(known, 1), iterations=round(3 / R) + 1)[1:-1, 1:-1]
+    cl, cn = ndi.label(m); pave = np.zeros_like(m)
+    if cn:
+        csz = ndi.sum(m, cl, range(1, cn + 1)) * R * R; at_edge = ndi.maximum(edge_zone, cl, range(1, cn + 1))
+        sep = np.zeros(cn + 1, bool); sep[1:] = (csz < CFG["net_min_m2"]) & ~at_edge.astype(bool)
+        pave = sep[cl]; m = m & ~pave
     wide = ndi.binary_opening(m, structure=disk(round(CFG["wide_m"] / R)).astype(bool))
     wl, wn = ndi.label(wide)
     if wn:
@@ -362,8 +378,14 @@ def build(cap, base):
         near = lab_all[idx[0], idx[1]]
         seg = np.where(rest & (near <= n), near, seg)
         wide = wide | (rest & (near > n))
+    plaza = classify_plaza(rgb, known)
     return dict(rgb=rgb, known=known, geo=geo, raw_path=raw_path, lawn=lawn, occ=occ,
-                m=m, wide=wide, seg=seg, n=n, nbridge=nbridge)
+                m=m, wide=wide, seg=seg, n=n, nbridge=nbridge, pave=pave, plaza=plaza)
+
+def classify_plaza(rgb, known):
+    pl = np.zeros(known.shape, bool)
+    for pc in CFG["plaza_rgb"]: pl |= np.abs(rgb - np.array(pc)).sum(-1) <= CFG["plaza_tol"]
+    return pl & known
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("captures"); ap.add_argument("out"); ap.add_argument("--preview")
@@ -390,16 +412,27 @@ def main():
         g = polys(wl == k, geo)
         if g is None or g.is_empty: continue
         g = g.simplify(CFG["simplify_m"], preserve_topology=True)
+        if g.area < 20: continue   # 자투리 붙이기에서 남은 아주 작은 조각
         lab_pt = g.representative_point(); c = g.centroid
-        wides.append({"cx": c.x, "cy": c.y, "kind": "넓은 면", "area_m2": round(g.area), "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings_of(g)})
-    for lst, pre in ((items, "P"), (wides, "W")):
+        wk = wl == k; it = {"cx": c.x, "cy": c.y, "kind": "넓은 면", "area_m2": round(g.area), "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings_of(g)}
+        if (B["plaza"] & wk).sum() * R * R >= 100: it["surface"] = "무대"
+        wides.append(it)
+    paves = []
+    pl, pn = ndi.label(B["pave"])
+    for k in range(1, pn + 1):
+        g = polys(pl == k, geo)
+        if g is None or g.is_empty: continue
+        g = g.simplify(CFG["simplify_m"], preserve_topology=True)
+        lab_pt = g.representative_point(); c = g.centroid
+        paves.append({"cx": c.x, "cy": c.y, "kind": "떨어진 포장면", "area_m2": round(g.area), "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings_of(g)})
+    for lst, pre in ((items, "P"), (wides, "W"), (paves, "S")):
         lst.sort(key=lambda s: (-math.floor(s["cy"] / 40), s["cx"]))   # 북쪽 띠(40 m)부터, 띠 안에서는 서쪽부터
         for i, s in enumerate(lst, 1):
             s["id"] = "%s%d" % (pre, i); del s["cx"]; del s["cy"]
     out = {"note": "카카오맵 일반 지도 화면 색으로 자동 추출한 산책로 면(2판). tools/extract_paths.py로 다시 만들고 tools/check_paths.py로 검사함.",
-           "params": CFG, "level": cap["level"], "count": len(items), "bridges": B["nbridge"], "segments": items + wides}
+           "params": CFG, "level": cap["level"], "count": len(items), "bridges": B["nbridge"], "segments": items + wides + paves}
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print("segments", len(items), "wide", len(wides), "bridges", B["nbridge"], "total area m2", sum(s["area_m2"] for s in items))
+    print("segments", len(items), "wide", len(wides), "separate", len(paves), [s["area_m2"] for s in paves], "bridges", B["nbridge"], "total area m2", sum(s["area_m2"] for s in items))
     if a.preview:
         rgb = np.zeros(B["m"].shape + (3,), np.uint8); rgb[B["known"]] = (235, 235, 235); rgb[B["m"]] = (120, 170, 90)
         rng = np.random.RandomState(1); cols = rng.randint(60, 230, (n + 1, 3)); cols[0] = 0

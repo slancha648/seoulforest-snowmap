@@ -12,6 +12,8 @@
   7. 경계 어긋남: 구간 테두리가 바탕 지도 산책로 색 경계에서 95% 기준 1.5 m 넘게 떨어진 구간
   9. 구조물 덮임: 레이어가 파고라·화장실 같은 흰 구조물(글자 아님)이나 도로를 4㎡ 넘게 덮은 곳
  10. 사진 끝 잘림: 구간이 캡처 범위 끝에 닿아 잘린 곳(그 너머는 찍지 않아 모름)
+ 11. 잔디 띠 건넘: 바탕 지도에서 잔디로 떨어진 두 산책로 덩어리를 레이어가 하나로 이어 붙인 곳
+ 12. 떨어진 포장면: 산책로와 잔디로 떨어져 산책로에서 뺀 포장면(무대 뒤 공간 등) — 맞게 뺐는지 확인용
 결과: 검사결과 JSON(지도에 빨간 표시로 올림) + 터미널 요약. 같은 입력이면 결과도 같다.
 
 사용법
@@ -61,7 +63,7 @@ def main():
     rgb, known, geo = E.mosaic(cap, base); R = geo[2]
     raw_path, lawn, occ = E.classify(rgb, known, R)
     L = json.load(open(a.layer, encoding="utf-8"))
-    segs = L["segments"]; G = {s["id"]: seg_geom(s) for s in segs}
+    allsegs = L["segments"]; segs = [s for s in allsegs if s["kind"] != "떨어진 포장면"]; G = {s["id"]: seg_geom(s) for s in segs}
     shape = known.shape
     layer = ndi.binary_closing(raster(list(G.values()), shape, geo), iterations=2)   # 구간 사이 이음매 메움
     wide = raster([G[s["id"]] for s in segs if s["kind"] == "넓은 면"], shape, geo)
@@ -193,8 +195,34 @@ def main():
             issues.append({"type": "사진 끝 잘림", "ids": [s["id"]], "label": to_ll_px(int(yy[k]), int(xx[k]), geo),
                            "msg": "%s가 지도 사진 범위 끝에서 잘림(더 찍어야 함)" % s["id"]})
 
+    # 11. 잔디 띠 건넘: 레이어 한 덩어리 안에 바탕 산책로(글자 가림 포함) 덩어리가 둘 이상(각 50㎡ 이상) 들어 있으면 그 사이를 잔디 위로 이은 것
+    base_l, base_n = ndi.label((raw_path | ndi.binary_dilation(occ, iterations=2)) & known)
+    lay_l, lay_n = ndi.label(layer)
+    if base_n:
+        bsz = ndi.sum(np.ones_like(base_l), base_l, range(1, base_n + 1)) * R * R
+        for j in range(1, lay_n + 1):
+            inside = base_l[(lay_l == j) & (base_l > 0)]
+            ks = [k for k in np.unique(inside) if bsz[k - 1] >= 50]
+            if len(ks) < 2: continue
+            ks.sort(key=lambda k: -bsz[k - 1])
+            for k in ks[1:]:
+                piece = base_l == k
+                ring = ndi.binary_dilation(piece, iterations=round(2 / R)) & layer & lawn & ~piece
+                if ring.sum() * R * R < 1: continue
+                cy, cx = ndi.center_of_mass(ring)
+                sid = ids[idmap[int(cy), int(cx)] - 1] if idmap[int(cy), int(cx)] else "?"
+                issues.append({"type": "잔디 띠 건넘", "ids": [sid], "label": to_ll_px(int(cy), int(cx), geo),
+                               "msg": "%s: 잔디로 떨어진 산책로 색 %d㎡를 잔디 위로 이어 붙임" % (sid, round(bsz[k - 1]))})
+
+    # 12. 떨어진 포장면(확인용)
+    for s in allsegs:
+        if s["kind"] == "떨어진 포장면":
+            issues.append({"type": "떨어진 포장면", "ids": [s["id"]], "label": s["label"],
+                           "msg": "%s: 산책로와 잔디로 떨어진 포장면 %d㎡, 산책로에서 뺌(무대 뒤 공간 등인지 확인)" % (s["id"], s["area_m2"])})
+
     # 4. 빠진 길
-    miss = raw_path & ~ndi.binary_dilation(layer, iterations=2) & ~edge
+    pave_l = raster([seg_geom(s) for s in allsegs if s["kind"] == "떨어진 포장면"], shape, geo)
+    miss = raw_path & ~ndi.binary_dilation(layer | pave_l, iterations=2) & ~edge
     ml, mn = ndi.label(miss)
     for i in range(1, mn + 1):
         area = (ml == i).sum() * R * R
