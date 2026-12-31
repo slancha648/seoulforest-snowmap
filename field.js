@@ -45,7 +45,7 @@ function trkInfo(){$('fTrkInfo').textContent=trk?('기록 중 · '+Math.round(pl
 function drawLive(){const k=K(),map=SF().map;if(!k||!map)return;const path=(trk?trk.pts:[]).map(p=>new k.LatLng(p[0],p[1]));
   if(!trkLine){trkLine=new k.Polyline({path,strokeWeight:5,strokeColor:'#2b8a3e',strokeOpacity:.95})}trkLine.setPath(path);trkLine.setMap(map)}
 $('fTrk').addEventListener('click',()=>{
-  if(!trk){locOn();trk={t0:Date.now(),pts:[]};$('fTrk').textContent='기록 멈춤';$('fTrk').setAttribute('aria-pressed','true');trkInfo();toast('걸은 길 기록을 시작했어요');return}
+  if(!trk){locOn();trk={t0:Date.now(),pts:[]};if(typeof me!=='undefined'&&me&&me.acc<=25)trk.pts.push([R2(me.lat),R2(me.lng),Math.round(me.acc)]);$('fTrk').textContent='기록 멈춤';$('fTrk').setAttribute('aria-pressed','true');trkInfo();toast('걸은 길 기록을 시작했어요');return}
   const t=trk;trk=null;$('fTrk').textContent='기록 시작';$('fTrk').setAttribute('aria-pressed','false');if(trkLine)trkLine.setMap(null);trkInfo();
   if(t.pts.length<2){toast('움직인 거리가 짧아 저장하지 않았어요');return}
   const pts=SF().simplify?SF().simplify(t.pts.map(p=>[p[0],p[1]]),1.0):t.pts;
