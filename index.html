@@ -76,6 +76,13 @@ button.edit[aria-pressed=true]{background:var(--ink);color:var(--bg);border-colo
 .cbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
 .cname{font-size:18px;font-weight:800;margin:0 0 8px}.cname small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
 #cText{width:100%;font-size:17px;min-height:48px}
+#cbox{max-height:calc(100% - 20px);overflow:auto}
+.gi{margin:8px 0;border:1px solid var(--line,#ccc);border-radius:10px;padding:6px 10px}
+.gi summary{font-weight:700;font-size:16px;min-height:36px;display:flex;align-items:center;gap:6px;cursor:pointer}
+.gi summary span{font-weight:400;font-size:13px;color:var(--mute)}
+.gi label{display:block;font-size:14px;font-weight:700;margin:6px 0 0}
+.gi textarea{display:block;width:100%;font-size:16px;margin-top:3px;box-sizing:border-box}
+.gibtn{display:flex;align-items:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
 details.adv{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}details.adv summary,details.advsec>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .cbadge{font-size:17px;line-height:1;filter:drop-shadow(0 0 2px #fff);pointer-events:none}
 .cdot{width:12px;height:12px;border-radius:50%;background:#e8251a;border:2px solid #fff;box-shadow:0 0 0 1px #e8251a;pointer-events:none}
@@ -137,6 +144,13 @@ body.drawing .glab{pointer-events:none}
       <div id="cbox" hidden>
        <p class="cname" id="cName"></p>
        <input id="cText" type="text" maxlength="200" aria-label="코멘트" placeholder="한 줄 코멘트 (안 써도 돼요) 후 Enter">
+       <details id="gi" class="gi"><summary>정원 정보 <span id="giSum"></span></summary>
+        <label>수목<textarea id="giTree" rows="2" maxlength="400" placeholder="예: 느티나무 3, 산수유 5, 회양목 군식"></textarea></label>
+        <label>시설<textarea id="giFac" rows="2" maxlength="400" placeholder="예: 벤치 2, 안내판 1, 파고라"></textarea></label>
+        <label>관수시설<textarea id="giWat" rows="2" maxlength="400" placeholder="예: 급수전 1(북쪽), 점적관수 없음"></textarea></label>
+        <label>기타<textarea id="giEtc" rows="2" maxlength="400" placeholder="관리 메모"></textarea></label>
+        <div class="gibtn"><button type="button" id="giSave" class="primary">정보 저장</button><span class="note" id="giMsg"></span></div>
+       </details>
        <div class="copt"><p class="cl">① 어떻게 고칠까요</p><div class="chips" id="chK" role="group" aria-label="수정 종류"></div></div>
        <div class="copt"><p class="cl">② 찍은 점·그림의 뜻</p><div class="chips" id="chM" role="group" aria-label="점·그림의 뜻"></div></div>
        <div class="copt" id="cPartW" hidden><p class="cl">정원의 어느 부분이요</p><div class="chips" id="chP" role="group" aria-label="어느 부분"></div></div>
@@ -160,12 +174,12 @@ body.drawing .glab{pointer-events:none}
      </div>
      <div class="gbar">
       <span class="gchip"><i style="background:#2b7bd6"></i>작가정원</span><span class="gchip"><i style="background:#5f9e2f"></i>참여정원</span><span class="gchip"><i style="background:#e0607a"></i>동행정원</span><span class="gchip"><i style="background:#f08c1a"></i>매력정원</span><span class="gchip"><i style="background:#8a63c2"></i>기타</span><span class="gchip"><i style="background:#7d9a7d"></i>녹지대</span>
-      <label class="chk" for="gOn"><input type="checkbox" id="gOn" checked> 정원 보이기</label><label class="chk" for="wOn" title="카카오맵 화면 색으로 자동으로 딴 산책로예요. 구간을 누르면 P번호로 코멘트를 남길 수 있어요."><input type="checkbox" id="wOn" checked> 산책로(검토용)</label><label class="chk" for="qOn" id="qLab" hidden title="프로그램이 스스로 찾은 의심 지점이에요(끊김·구불거림·잔디 침범·잔디 띠 건넘·구조물 덮임·떨어진 포장면·사진 끝 잘림·빠진 길 등). 빨간 원의 이름표를 누르면 이유가 보여요."><input type="checkbox" id="qOn"> 자동 검사 표시(<span id="qCnt">0</span>)</label>
+      <label class="chk" for="gOn"><input type="checkbox" id="gOn" checked> 정원 보이기</label><label class="chk" for="wOn" title="카카오맵 화면 색으로 자동으로 딴 산책로예요. 구간을 누르면 P번호로 코멘트를 남길 수 있어요."><input type="checkbox" id="wOn"> 산책로(검토용)</label><label class="chk" for="qOn" id="qLab" hidden title="프로그램이 스스로 찾은 의심 지점이에요(끊김·구불거림·잔디 침범·잔디 띠 건넘·구조물 덮임·떨어진 포장면·사진 끝 잘림·빠진 길 등). 빨간 원의 이름표를 누르면 이유가 보여요."><input type="checkbox" id="qOn"> 자동 검사 표시(<span id="qCnt">0</span>)</label>
             <label class="chk" for="pOn"><input type="checkbox" id="pOn" checked> 지점 이름</label>
      </div>
     </div>
     <div class="cbar">
-     <button type="button" id="cCopy" class="primary">코멘트 모아서 복사 (<span id="cCount">0</span>)</button>
+     <button type="button" id="cCopy" class="primary">코멘트·정원 정보 모아서 복사 (<span id="cCount">0</span>)</button>
      <span class="note" id="cMsg">코멘트와 그림은 이 기기에 바로 저장돼요. 코멘트를 단 정원에는 💬 표시가 붙고, 반영이 끝나면 저절로 지워져요.</span>
      <textarea id="cArea" readonly hidden></textarea>
     </div>

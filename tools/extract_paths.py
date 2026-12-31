@@ -44,6 +44,11 @@ CFG = {
                     "poly": [[37.5446577, 127.0398413], [37.5446577, 127.039932], [37.5446234, 127.0400385], [37.5445495, 127.0399966],
                              [37.5444955, 127.0399841], [37.5444505, 127.0399592], [37.5444099, 127.0399433], [37.5444054, 127.0398413]]}],
     "net_min_m2": 2000,
+    # 바탕 지도엔 잔디로 그려졌지만 현장에 있는 길(위도, 경도 다각형). 산책로로 더함
+    "add_areas": [{"note": "스케이트파크 북서 모서리와 은행나무길 갈림목을 잇는 길(js 12-31)",
+                   "poly": [[37.5453538, 127.0420599], [37.5453431, 127.0420287], [37.5452579, 127.0420750], [37.5452686, 127.0421063]]}],
+    # 반듯한 직사각형 시설(넓은 면). 이 점이 든 넓은 면은 가는 돌기를 깎고 최소 직사각형으로 바꿈
+    "rect_wides": [{"name": "스케이트파크", "at": [37.545036, 127.042336]}],
     # 다리(바탕 지도 회갈색 띠). 산책로로 넣되 따로 B번호·이름을 붙임. 이름은 가장 가까운 점으로 고름
     "bridge_rgb": [[198, 190, 181]], "bridge_tol": 8,
     "bridge_names": [{"name": "보행가교", "at": [37.544360, 127.037392]},
@@ -320,6 +325,26 @@ def polys(mask, geo):
         g = p if g is None else g.symmetric_difference(p)
     return g
 
+def robust_rect(g, keep=0.6, step=0.25):
+    """반듯한 시설용: 최소 직사각형 방향으로 돌린 뒤, 단면 길이가 가장 긴 단면의 keep배 이상인 범위만 남겨 직사각형으로.
+    옆에 붙은 길·돌기·모서리 자투리는 단면이 짧아 잘려 나간다."""
+    from shapely import affinity
+    from shapely.geometry import LineString, box
+    r = g.minimum_rotated_rectangle; cs = list(r.exterior.coords)
+    ang = math.degrees(math.atan2(cs[1][1] - cs[0][1], cs[1][0] - cs[0][0]))
+    c = g.centroid; h = affinity.rotate(g, -ang, origin=c)
+    x0, y0, x1, y1 = h.bounds
+    def span(lo, hi, vertical):
+        vals = []
+        t = lo
+        while t <= hi:
+            ln = LineString([(t, y0 - 1), (t, y1 + 1)]) if vertical else LineString([(x0 - 1, t), (x1 + 1, t)])
+            vals.append((t, h.intersection(ln).length)); t += step
+        mx = max(v for _, v in vals); ok = [t for t, v in vals if v >= keep * mx]
+        return min(ok), max(ok)
+    a0, a1 = span(x0, x1, True); b0, b1 = span(y0, y1, False)
+    return affinity.rotate(box(a0, b0, a1, b1), ang, origin=c)
+
 def xy_of(ll):
     C = CFG; return ((ll[1] - C["lng0"]) * C["m_per_deg_lng"], (ll[0] - C["lat0"]) * C["m_per_deg_lat"])
 
@@ -345,6 +370,9 @@ def build(cap, base):
     for da in CFG["drop_areas"]:
         dm = poly_mask(da["poly"], known.shape, geo)
         lawn = lawn | (raw_path & dm); raw_path = raw_path & ~dm; occ = occ & ~dm
+    for aa in CFG["add_areas"]:
+        am = poly_mask(aa["poly"], known.shape, geo)
+        raw_path = raw_path | am; lawn = lawn & ~am
     lawn_true = lawn & ~ndi.binary_dilation(occ, iterations=round(3 / R))   # 바탕 지도에서 확실한 잔디(글자·아이콘 3 m 안 제외)
     thin = raw_path & ~ndi.binary_opening(raw_path, iterations=max(1, round(CFG["thin_m"] / R)))
     raw_path = raw_path & ~thin; lawn = lawn | thin
@@ -445,8 +473,13 @@ def main():
         if g is None or g.is_empty: continue
         g = g.simplify(CFG["simplify_m"], preserve_topology=True)
         if g.area < 20: continue   # 자투리 붙이기에서 남은 아주 작은 조각
+        rname = None
+        for rw in CFG["rect_wides"]:
+            if g.buffer(1).contains(Point(*xy_of(rw["at"]))):
+                g = robust_rect(g); rname = rw["name"]
         lab_pt = g.representative_point(); c = g.centroid
         wk = wl == k; it = {"cx": c.x, "cy": c.y, "kind": "넓은 면", "area_m2": round(g.area), "label": to_ll(lab_pt.x, lab_pt.y), "rings": rings_of(g)}
+        if rname: it["name"] = rname
         if (B["plaza"] & wk).sum() * R * R >= 100: it["surface"] = "무대"
         wides.append(it)
     paves = []
