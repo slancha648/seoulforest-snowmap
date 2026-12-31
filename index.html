@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 #kmap{width:100%;height:min(70vh,620px)}
-#lockBtn{position:absolute;left:8px;top:8px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
+#lockBtn{position:absolute;right:8px;bottom:28px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
 #lockBtn[aria-pressed="true"]{background:#212529;color:#fff;border-color:#212529}
 .keybox{padding:16px;display:none}.keybox.on{display:block}
 .ov{background:var(--bg);color:var(--ink);border:2px solid #111;border-radius:6px;padding:2px 7px;font:600 13px "Noto Sans KR",sans-serif;white-space:nowrap}
@@ -113,6 +113,7 @@ body.drawing .glab{pointer-events:none}
 .chips{display:flex;flex-wrap:wrap;gap:4px}.chips button{min-height:34px;padding:4px 9px;font-size:14px;border-radius:16px}
 .chips button[aria-pressed=true]{background:#1a5fd0;color:#fff;border-color:#1a5fd0}
 #cAmt{width:100%;margin-top:4px}
+.copt{display:none!important}   /* 고치는 방법 선택 칸은 안 씀(코멘트·그림만) */
 #cPen[aria-pressed=true]{background:#e8251a;color:#fff;border-color:#e8251a}
 .penhint{margin:6px 0 0;font-size:14px;color:#e8251a;font-weight:700}
 #toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:7;background:#111;color:#fff;padding:8px 14px;border-radius:20px;font-size:15px}
@@ -125,7 +126,7 @@ body.drawing .glab{pointer-events:none}
 <header class="band">
  <div class="wrap">
   <h1>서울숲 정원지도</h1>
-  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. ①②만 눌러 고르고 필요하면 한 줄 쓴 뒤 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요. 청록색은 지도 색으로 자동으로 딴 <b>산책로</b>예요. 점선은 광장·무대 같은 넓은 면, 회색 점선은 산책로와 잔디로 떨어진 포장면이라 산책로에서 뺀 곳이에요. 보라색은 보행가교·중앙연못 다리예요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요. 빨간 원은 프로그램이 스스로 검사해서 찾은 의심 지점이에요.</p>
+  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. 한 줄 쓴 뒤 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요. 청록색은 지도 색으로 자동으로 딴 <b>산책로</b>예요. 점선은 광장·무대 같은 넓은 면, 회색 점선은 산책로와 잔디로 떨어진 포장면이라 산책로에서 뺀 곳이에요. 보라색은 보행가교·중앙연못 다리예요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요.<span id="qNote" hidden> 빨간 원은 프로그램이 스스로 검사해서 찾은 의심 지점이에요.</span></p>
   <div class="top solo">
    <div>
     <div class="mapbox">
@@ -159,8 +160,8 @@ body.drawing .glab{pointer-events:none}
      </div>
      <div class="gbar">
       <span class="gchip"><i style="background:#2b7bd6"></i>작가정원</span><span class="gchip"><i style="background:#5f9e2f"></i>참여정원</span><span class="gchip"><i style="background:#e0607a"></i>동행정원</span><span class="gchip"><i style="background:#f08c1a"></i>매력정원</span><span class="gchip"><i style="background:#8a63c2"></i>기타</span><span class="gchip"><i style="background:#7d9a7d"></i>녹지대</span>
-      <label class="chk" for="gOn"><input type="checkbox" id="gOn" checked> 정원 보이기</label><label class="chk" for="wOn" title="카카오맵 화면 색으로 자동으로 딴 산책로예요. 구간을 누르면 P번호로 코멘트를 남길 수 있어요."><input type="checkbox" id="wOn" checked> 산책로(검토용)</label><label class="chk" for="qOn" title="프로그램이 스스로 찾은 의심 지점이에요(끊김·구불거림·잔디 침범·잔디 띠 건넘·구조물 덮임·떨어진 포장면·사진 끝 잘림·빠진 길 등). 빨간 원의 이름표를 누르면 이유가 보여요."><input type="checkbox" id="qOn" checked> 자동 검사 표시(<span id="qCnt">0</span>)</label>
-            <label class="chk" for="pOn"><input type="checkbox" id="pOn"> 지점 이름</label>
+      <label class="chk" for="gOn"><input type="checkbox" id="gOn" checked> 정원 보이기</label><label class="chk" for="wOn" title="카카오맵 화면 색으로 자동으로 딴 산책로예요. 구간을 누르면 P번호로 코멘트를 남길 수 있어요."><input type="checkbox" id="wOn" checked> 산책로(검토용)</label><label class="chk" for="qOn" id="qLab" hidden title="프로그램이 스스로 찾은 의심 지점이에요(끊김·구불거림·잔디 침범·잔디 띠 건넘·구조물 덮임·떨어진 포장면·사진 끝 잘림·빠진 길 등). 빨간 원의 이름표를 누르면 이유가 보여요."><input type="checkbox" id="qOn"> 자동 검사 표시(<span id="qCnt">0</span>)</label>
+            <label class="chk" for="pOn"><input type="checkbox" id="pOn" checked> 지점 이름</label>
      </div>
     </div>
     <div class="cbar">

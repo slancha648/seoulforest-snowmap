@@ -258,7 +258,8 @@ function boot(key){
   sc.onload=()=>kakao.maps.load(()=>{
     $('keybox').classList.remove('on');
     const CLEAN=QS.has('clean');   // 산책로 추출용 캡처: 정원·산책로·검사 표시와 지도 버튼을 모두 숨김
-    if(CLEAN)['gOn','wOn','qOn'].forEach(i=>{if($(i))$(i).checked=false});
+    if(CLEAN)['gOn','wOn','qOn','pOn'].forEach(i=>{if($(i))$(i).checked=false});
+    if(QS.has('qa')&&!CLEAN){['qLab','qNote'].forEach(i=>{if($(i))$(i).hidden=false});if($('qOn'))$('qOn').checked=true}   // 자동 검사 표시는 ?qa=1 주소로 열 때만(관리자용)
     const cq=(QS.get('c')||'').split(',').map(Number),lq=+QS.get('lv');
     map=new kakao.maps.Map($('kmap'),{center:new kakao.maps.LatLng(cq.length==2&&cq.every(isFinite)?cq[0]:37.5450,cq.length==2&&cq.every(isFinite)?cq[1]:127.0390),level:lq>0?lq:3});
     if(!CLEAN){map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
