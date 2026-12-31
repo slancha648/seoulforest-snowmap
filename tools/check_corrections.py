@@ -5,6 +5,7 @@ python3 tools/check_corrections.py 정정선.json [정정선2.json ...]
 """
 import csv, json, os, sys
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shapely.geometry import Polygon, LineString
 from shapely.ops import unary_union
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,18 +14,23 @@ G = {}
 for r in csv.DictReader(open(os.path.join(ROOT, '구간.csv'), encoding='utf-8-sig')):
     if r['종류'] == '정원':
         G[r['번호']] = unary_union([Polygon([xy(*map(float, p.split())) for p in part.split(' / ')]).buffer(0) for part in r['좌표'].split(' // ')])
+L = json.load(open(os.path.join(ROOT, '산책로.json')))
+import check_paths as Q
+PATH = unary_union([Q.seg_geom(x) for x in L['segments'] if x['kind'] != '떨어진 포장면']).buffer(0)
 bad = 0; n = 0
 print('| 정정선 | 정원 | 길이(m) | 최대 거리(m) | 평균(m) | 1m 넘는 구간 |')
 print('|---|---|---|---|---|---|')
 for f in sys.argv[1:]:
     for s in json.load(open(f))['선']:
         L = LineString([xy(*p) for p in s['좌표']]); ids = str(s['정원']).split(',')
-        g = unary_union([G[i] for i in ids if i in G]) if all(i in G for i in ids) else None
+        g = (unary_union([G[i] for i in ids if i in G]) if all(i in G for i in ids) else None) if not s.get('길') else PATH
         if s.get('대체됨'): print('| %s | %s | - | - | - | 뒤 정정선으로 대체됨 |' % (s['이름'], s['정원'])); continue
         if g is None: print('|', s['이름'], '|', s['정원'], '| 정원 없음 |'); bad += 1; continue
-        b = unary_union([G[i].boundary for i in ids])  # 정원 사이 경계선도 잡히게 각 정원 경계를 합침(합집합 경계는 안쪽 경계를 지움)
+        b = PATH.boundary if s.get('길') else unary_union([G[i].boundary for i in ids])  # '길' 표시 선은 길 가장자리와 잼  # 정원 사이 경계선도 잡히게 각 정원 경계를 합침(합집합 경계는 안쪽 경계를 지움)
         ts = np.arange(1.5, max(1.5, L.length - 1.5), 0.5)
-        d = np.array([b.distance(L.interpolate(t)) for t in ts]) if len(ts) else np.array([0.0])
+        pts = [L.interpolate(t) for t in ts]
+        if not s.get('길'): pts = [p for p in pts if not PATH.buffer(-0.3).contains(p)] or pts  # 길 안으로 그어진 끝부분은 정원이 갈 수 없으니 뺌
+        d = np.array([b.distance(p) for p in pts]) if len(pts) else np.array([0.0])
         over = (d > 1).mean() * 100; n += 1
         flag = ' ⚠' if d.max() > 1 else ''
         if flag: bad += 1
