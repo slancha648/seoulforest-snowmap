@@ -51,7 +51,7 @@ const need=s=>s==='점'?1:s==='선'?2:3;
 function addPt(p){if(shape()==='점')dpts=[];dpts.push([R6(p[0]),R6(p[1])]);drawDraft()}
 function measureTxt(s,p){return s==='선'?Math.round(plen(p))+'m':s==='면'?Math.round(parea(p))+'㎡':''}
 function info(){const s=shape(),n=dpts.length;
-  $('fMiniInfo').textContent=!n?('지도를 톡 눌러 '+SHAPE_NAME[s]+'의 점을 찍으세요 (끌면 지도 이동)'):(SHAPE_NAME[s]+' · 점 '+n+'개 '+measureTxt(s,dpts)+(n<need(s)?' · 점을 더 찍어 주세요':' · 다 찍었으면 ✓ 확인'))}
+  $('fMiniInfo').textContent=!n?(s==='점'?'지도를 톡 눌러 점을 찍으세요 (끌면 지도 이동)':'지도를 톡톡 눌러 '+SHAPE_NAME[s]+'의 꼭짓점을 찍으세요 (끌면 지도 이동)'):(SHAPE_NAME[s]+' · 점 '+n+'개 '+measureTxt(s,dpts)+(n<need(s)?' · 점을 더 찍어 주세요':' · 다 찍었으면 ✓ 확인'))}
 function drawDraft(){const k=K(),map=SF().map;dobj.forEach(o=>o.setMap(null));dobj=[];info();if(!k||!map)return;
   const s=shape(),path=dpts.map(p=>new k.LatLng(p[0],p[1]));
   path.forEach(ll=>{const d=document.createElement('div');d.className='fdot';const o=new k.CustomOverlay({position:ll,content:d,xAnchor:.5,yAnchor:.5,zIndex:8});o.setMap(map);dobj.push(o)});
