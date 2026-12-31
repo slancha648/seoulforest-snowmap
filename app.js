@@ -80,10 +80,10 @@ function drawMap(){
   if(!map)return;const k=kakao.maps,LL=p=>new k.LatLng(p[0],p[1]);
   objs.forEach(o=>o.setMap(null));objs=[];
   if($('wOn')&&$('wOn').checked)for(const s of paths){
-    const on=csel===s,c=s.sep?'#868e96':s.br?'#5f3dc4':s.wide?'#0b7285':'#0c8599';
+    const on=csel===s,c=s.sep?'#868e96':s.dk?'#a5662b':s.br?'#5f3dc4':s.wide?'#0b7285':'#0c8599';
     const o=new k.Polygon({path:s.rings.map(r=>r.map(LL)),strokeWeight:on?3:(s.sep?2:1),strokeColor:on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide||s.sep?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.sep?.08:s.wide?.12:.32),zIndex:0});
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
-    if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(s.br?' '+s.name:'')+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;openC(s)});
+    if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(s.br||s.dk?' '+s.name:'')+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;openC(s)});
       const lo=new k.CustomOverlay({position:LL(s.label),content:d,xAnchor:.5,yAnchor:.5,zIndex:2});lo.setMap(map);objs.push(lo)}
   }
   if(qa&&$('qOn')&&$('qOn').checked&&$('wOn')&&$('wOn').checked)for(const q of qa.issues){
@@ -296,7 +296,7 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
     else{try{localStorage.removeItem(DRAFT)}catch(e){};shapes=fromRows(parseCSV(orig))}
   }catch(e){$('list').textContent='자료 파일을 읽지 못했어요: '+e.message}
   try{const pj=await fetch(encodeURIComponent('산책로.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());
-    paths=pj.segments.map(p=>{const w=p.kind==='넓은 면',sp=p.kind==='떨어진 포장면',br=p.kind==='다리',nm=br?(p.name||'다리'):sp?'떨어진 포장면(산책로 아님)':w?(p.surface==='무대'?'넓은 면(무대)':'넓은 면(광장·운동장)'):'산책로';return {id:'path_'+p.id,no:p.id,name:nm,kind:'산책로',wide:w,sep:sp,br:br,memo:nm+' · '+(w||sp||br?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
+    paths=pj.segments.map(p=>{const w=p.kind==='넓은 면',sp=p.kind==='떨어진 포장면',br=p.kind==='다리',dk=p.kind==='데크'||p.kind==='데크길',nm=dk?(p.name||p.kind):br?(p.name||'다리'):sp?'떨어진 포장면(산책로 아님)':w?(p.surface==='무대'?'넓은 면(무대)':'넓은 면(광장·운동장)'):'산책로';return {id:'path_'+p.id,no:p.id,name:nm,kind:'산책로',wide:w,sep:sp,br:br,dk:dk,memo:nm+' · '+(w||sp||br||dk?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
   try{GI=await fetch(encodeURIComponent('정원정보.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json())||{}}catch(e){GI={}}giCount();
   try{qa=await fetch(encodeURIComponent('산책로_검사.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if($('qCnt'))$('qCnt').textContent=qa.issues.length}catch(e){qa=null}
   renderLists();
