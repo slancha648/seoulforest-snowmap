@@ -11,9 +11,15 @@ a = ap.parse_args()
 rules = re.findall(r'^\| (R\d+) \|', open(a.rules, encoding='utf-8').read(), re.M)
 print('규칙 파일 읽음: %d개 (%s~%s)' % (len(rules), rules[0], rules[-1]))
 g = subprocess.run([sys.executable, os.path.join(ROOT, 'tools/check_gardens.py'), '--base', 'HEAD'] + a.gardens, capture_output=True, text=True).stdout
-probs = [l for l in g.splitlines() if re.match(r'^\d+\. ', l)]
-def known(l): return any(k.split(':')[0] == l.split('.')[0] and k.split(':', 1)[1] in l for k in a.known)
-newp = [l for l in probs if not known(l)]
+# 기존 경고는 정원 줄 전체가 아니라 메시지 하나씩 거른다(줄 전체로 거르면 같은 줄의 새 문제까지 숨음)
+probs = []; newp = []
+for l in g.splitlines():
+    m = re.match(r'^(\d+)\. ([^:]+): (.*)$', l)
+    if not m: continue
+    for msg in m.group(3).split(' / '):
+        item = '%s. %s: %s' % (m.group(1), m.group(2), msg); probs.append(item)
+        if not any(k.split(':')[0] == m.group(1) and k.split(':', 1)[1] in msg for k in a.known): newp.append(item)
+def known(l): return l not in newp
 files = sorted(set(sum([glob.glob(c) for c in a.corr], [])))
 c = subprocess.run([sys.executable, os.path.join(ROOT, 'tools/check_corrections.py')] + files, capture_output=True, text=True)
 rows = [l for l in c.stdout.splitlines() if l.startswith('| ') and not l.startswith('| 정정선') and '대체됨' not in l]

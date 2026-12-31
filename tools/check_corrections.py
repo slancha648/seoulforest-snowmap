@@ -22,7 +22,7 @@ for f in sys.argv[1:]:
         g = unary_union([G[i] for i in ids if i in G]) if all(i in G for i in ids) else None
         if s.get('대체됨'): print('| %s | %s | - | - | - | 뒤 정정선으로 대체됨 |' % (s['이름'], s['정원'])); continue
         if g is None: print('|', s['이름'], '|', s['정원'], '| 정원 없음 |'); bad += 1; continue
-        b = g.boundary
+        b = unary_union([G[i].boundary for i in ids])  # 정원 사이 경계선도 잡히게 각 정원 경계를 합침(합집합 경계는 안쪽 경계를 지움)
         ts = np.arange(1.5, max(1.5, L.length - 1.5), 0.5)
         d = np.array([b.distance(L.interpolate(t)) for t in ts]) if len(ts) else np.array([0.0])
         over = (d > 1).mean() * 100; n += 1
