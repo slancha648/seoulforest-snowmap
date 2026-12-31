@@ -22,10 +22,10 @@
 #fMiniInfo{flex:1 1 100%;font-weight:600}
 #fmini button{min-height:42px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
 #fmini button.primary{background:#1864ab;color:#fff;border-color:#1864ab}
-.seg{display:inline-flex;border:1px solid #1864ab;border-radius:8px;overflow:hidden}
-.seg label{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;font-weight:700;color:#1864ab;cursor:pointer}
-.seg input{position:absolute;opacity:0;pointer-events:none}
-.seg label:has(input:checked){background:#1864ab;color:#fff}
+.fseg{display:inline-flex;flex:none;border:1px solid #1864ab;border-radius:8px;overflow:hidden;white-space:nowrap}
+.fseg label{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;white-space:nowrap;position:relative;font-weight:700;color:#1864ab;cursor:pointer}
+.fseg input{position:absolute;opacity:0;pointer-events:none}
+.fseg label:has(input:checked){background:#1864ab;color:#fff}
 .sheet{position:absolute;left:8px;right:8px;bottom:84px;z-index:24;max-height:72%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35);font-size:15px}
 .sheet[hidden],#isCross[hidden]{display:none}
 .sheet .frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:5px 0}
@@ -187,10 +187,10 @@ body.drawing .glab{pointer-events:none}
        <button type="button" id="isListBtn" class="mbtn" title="남은 문제 목록·해결 내역" aria-label="남은 문제 목록">📋 <span id="isCnt">0</span></button>
        <button type="button" id="fBtn" class="mbtn" aria-pressed="false" title="내 위치로 가서 지도를 눌러 구조물(점·선·구역)을 추가해요">📍 현장</button>
       </div>
-      <div id="fpad" hidden></div>
+      <div id="fpad" role="application" aria-label="지도 눌러 점 찍기" hidden></div>
       <div id="fmini" hidden>
        <span id="fMiniInfo">지도를 톡 눌러 점을 찍으세요</span>
-       <div class="seg" role="radiogroup" aria-label="모양"><label><input type="radio" name="fShape" value="점">점</label><label><input type="radio" name="fShape" value="선" checked>선</label><label><input type="radio" name="fShape" value="면">구역</label></div>
+       <div class="fseg" role="radiogroup" aria-label="모양"><label><input type="radio" name="fShape" value="점">점</label><label><input type="radio" name="fShape" value="선" checked>선</label><label><input type="radio" name="fShape" value="면">구역</label></div>
        <button type="button" id="fHere" title="지금 내 위치에 점 찍기">📍 여기</button><button type="button" id="fMUndo" aria-label="점 하나 취소">↶</button><button type="button" id="fMOk" class="primary">✓ 확인</button><button type="button" id="fMEnd" aria-label="현장 모드 끝내기">끝</button>
        <span id="fGps" class="fnote"></span>
       </div>
