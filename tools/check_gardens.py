@@ -6,6 +6,8 @@ python3 tools/check_gardens.py [--base 깃판] [번호 ...]   (번호를 안 주
 - 정원끼리 겹침: 다른 정원과 1㎡ 넘게 겹침
 - 뾰족한 꺾임: 안쪽 각이 25도보다 좁은 꼭짓점
 - 홈·꼬리: 1m 폭 아래로 좁게 파이거나 튀어나온 부분이 1㎡ 넘음
+- 거친 경계: 꼭짓점이 24개 넘거나 1m보다 짧은 변이 3개 이상 (그리기규칙 R5)
+- 틈에 길 없음: 다른 정원과 6m 안쪽으로 붙어 생긴 틈이 산책로로 덮여 있지 않음 (R3, 틈은 대부분 길)
 """
 import csv, json, math, os, sys
 from shapely.geometry import Polygon
@@ -49,6 +51,16 @@ for no in want:
             if l1 < 1e-6 or l2 < 1e-6: continue
             ang = math.degrees(math.acos(max(-1, min(1, (v1[0]*v2[0] + v1[1]*v2[1]) / (l1 * l2)))))
             if ang < 25: msgs.append('뾰족한 꺾임 %.0f도 (꼭짓점 %d)' % (ang, i + 1))
+    for p in polys:
+        P = list(p.exterior.coords)[:-1]; n = len(P)
+        if n > 12 and p.area < 400 and p.length**2 / (4 * math.pi * p.area) < 1.3: continue
+        short = sum(1 for i in range(n) if math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]) < 1.0)
+        if n > 24 or short >= 3: msgs.append('거친 경계 (꼭짓점 %d, 1m 안 되는 변 %d)' % (n, short))
+    for o, (on, og) in G.items():
+        if o == no or g.distance(og) > 6 or g.intersection(og).area > 1: continue
+        gap = g.buffer(3).intersection(og.buffer(3)).difference(g).difference(og)
+        if gap.area > 3 and gap.intersection(PATH).area < 0.5 * gap.area:
+            msgs.append('%s번 %s와 사이 틈 %.0f㎡에 길 없음(틈이 길인지 확인)' % (o, on, gap.area))
     notch = g.buffer(0.5).buffer(-0.5).difference(g).area + g.difference(g.buffer(-0.5).buffer(0.5)).area
     if notch > 1: msgs.append('홈·꼬리 %.1f㎡' % notch)
     if msgs: bad += 1; print('%s. %s: %s' % (no, nm, ' / '.join(msgs)))
