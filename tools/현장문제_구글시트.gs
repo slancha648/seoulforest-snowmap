@@ -5,10 +5,13 @@
    3) '배포 > 새 배포' → 유형 '웹 앱' → 실행 사용자 '나', 액세스 권한 '모든 사용자' → 배포 → 권한 허용.
    4) 나온 웹 앱 주소(https://script.google.com/macros/s/…/exec)를 지도 '📍 현장 > 현장 문제 > 공유 주소 넣기'에 붙여 넣습니다.
    시트 '현장문제'에 한 줄씩 쌓이고, 사진은 드라이브 '서울숲 현장 문제 사진' 폴더에 저장됩니다.
-   해결해도 줄은 지우지 않고 상태·해결자·해결 시각만 적으므로 내역이 남습니다. */
+   해결해도 줄은 지우지 않고 상태·해결자·해결 시각만 적으므로 내역이 남습니다.
+   📍 현장에서 그린 구조물(점·선·구역)은 같은 시트의 '구조물' 탭에 쌓입니다. */
 const SHEET = '현장문제';
 const SHEET_ID = '';  // 비워 두면: 시트에서 연 스크립트는 그 시트, 독립 스크립트는 첫 실행 때 시트를 새로 만들어 씁니다
 const SHEET_NAME = '서울숲 지도 현장문제';
+const SSHEET = '구조물';
+const SHEAD = ['번호', '등록시각', '등록자', '종류', '모양', '내용', '좌표', '상태', '지운시각', '지운사람'];
 const HEAD = ['번호', '등록시각', '등록자', '위도', '경도', '정확도m', '위치출처', '내용', '사진ID', '상태', '해결시각', '해결자', '해결메모'];
 
 function setup_() {
@@ -24,7 +27,10 @@ function setup_() {
   let fid = p.getProperty('FOLDER');
   if (fid) { try { DriveApp.getFolderById(fid); } catch (e) { fid = null; } }
   if (!fid) { fid = DriveApp.createFolder('서울숲 현장 문제 사진').getId(); p.setProperty('FOLDER', fid); }
-  return { sh: sh, folder: DriveApp.getFolderById(fid) };
+  let st = ss.getSheetByName(SSHEET);
+  if (!st) st = ss.insertSheet(SSHEET);
+  if (st.getLastRow() === 0) { st.appendRow(SHEAD); st.setFrozenRows(1); }
+  return { sh: sh, st: st, folder: DriveApp.getFolderById(fid) };
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function txt_(s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').slice(0, n || 500); }
@@ -40,8 +46,18 @@ function list_(sh, all) {
   }
   return items;
 }
+function slist_(st) {
+  const v = st.getDataRange().getValues(); const out = [];
+  for (let i = 1; i < v.length; i++) {
+    const r = v[i]; if (!r[0] || r[7] === '삭제') continue;
+    let pts = []; try { pts = JSON.parse(r[6]); } catch (e) { continue; }
+    out.push({ no: r[0], t: iso_(r[1]), by: String(r[2]), kind: String(r[3]), shape: String(r[4]), text: String(r[5]), pts: pts });
+  }
+  return out;
+}
+function inPark_(lat, lng) { return isFinite(lat) && isFinite(lng) && Math.abs(lat - 37.544) <= 0.02 && Math.abs(lng - 127.04) <= 0.03; }
 function doGet(e) {
-  try { const s = setup_(); return out_({ ok: true, items: list_(s.sh, e && e.parameter && e.parameter.all === '1') }); }
+  try { const s = setup_(); return out_({ ok: true, items: list_(s.sh, e && e.parameter && e.parameter.all === '1'), structs: slist_(s.st) }); }
   catch (err) { return out_({ ok: false, error: String(err) }); }
 }
 function doPost(e) {
@@ -69,6 +85,22 @@ function doPost(e) {
       for (let i = 1; i < v.length; i++) if (Number(v[i][0]) === Number(d.no)) {
         if (v[i][9] === '해결') return out_({ ok: true, already: true, rby: v[i][11] });
         s.sh.getRange(i + 1, 10, 1, 4).setValues([['해결', new Date(), cell_(txt_(d.by, 30)), cell_(txt_(d.memo, 300))]]);
+        return out_({ ok: true });
+      }
+      return out_({ ok: false, error: '번호를 못 찾았어요' });
+    }
+    if (d.action === 'sadd') {  // 📍 현장에서 그린 구조물(점·선·구역)
+      const shape = ['점', '선', '면'].indexOf(d.shape) >= 0 ? d.shape : '';
+      const pts = Array.isArray(d.pts) ? d.pts.slice(0, 300).map(p => [Math.round(Number(p[0]) * 1e6) / 1e6, Math.round(Number(p[1]) * 1e6) / 1e6]) : [];
+      if (!shape || pts.length < ({ '점': 1, '선': 2, '면': 3 })[shape] || !pts.every(p => inPark_(p[0], p[1]))) return out_({ ok: false, error: '모양이나 위치가 맞지 않아요' });
+      const no = Math.max(0, ...s.st.getRange(1, 1, s.st.getLastRow(), 1).getValues().slice(1).map(r => Number(r[0]) || 0)) + 1;
+      s.st.appendRow([no, new Date(), cell_(txt_(d.by, 30)), cell_(txt_(d.kind, 20)), shape, cell_(txt_(d.text, 300)), JSON.stringify(pts), '', '', '']);
+      return out_({ ok: true, no: no });
+    }
+    if (d.action === 'sdel') {  // 지워도 줄은 남기고 상태만 '삭제'
+      const v = s.st.getDataRange().getValues();
+      for (let i = 1; i < v.length; i++) if (Number(v[i][0]) === Number(d.no)) {
+        s.st.getRange(i + 1, 8, 1, 3).setValues([['삭제', new Date(), cell_(txt_(d.by, 30))]]);
         return out_({ ok: true });
       }
       return out_({ ok: false, error: '번호를 못 찾았어요' });

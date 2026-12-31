@@ -11,48 +11,45 @@
 #kmap{width:100%;height:min(70vh,620px)}
 #lockBtn{position:absolute;right:8px;bottom:28px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
 #lockBtn[aria-pressed="true"]{background:#212529;color:#fff;border-color:#212529}
-#fBtn{position:absolute;left:8px;bottom:28px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
-#fBtn[aria-pressed="true"]{background:#1864ab;color:#fff;border-color:#1864ab}
+.mbtns{position:absolute;left:8px;bottom:28px;z-index:20;display:flex;gap:6px}
+.mbtn{font:700 15px/1 inherit;padding:10px 12px;border-radius:10px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:46px}
+.mbtn.red{background:#c92a2a;color:#fff;border-color:#c92a2a}
+.mbtn[aria-pressed="true"]{background:#1864ab;color:#fff;border-color:#1864ab}
+.mbtn small{font-weight:600;opacity:.85}
 #fpad{position:absolute;inset:0;z-index:7;cursor:crosshair;touch-action:none}
 #fmini{position:absolute;left:8px;right:8px;top:8px;z-index:22;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border-radius:10px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.3);font-size:14px}
 #fmini[hidden]{display:none}
-#fmini span{flex:1;min-width:120px}
-#fmini button{min-height:40px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
+#fMiniInfo{flex:1 1 100%;font-weight:600}
+#fmini button{min-height:42px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
 #fmini button.primary{background:#1864ab;color:#fff;border-color:#1864ab}
-#fbox{position:absolute;left:8px;right:8px;bottom:80px;z-index:21;max-height:50%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);font-size:15px}
-#fbox .frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
-#fbox .frow b{font-size:16px}
-#fbox button,#fbox select,#fbox input[type=text]{min-height:40px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
-#fbox button.primary{background:#1864ab;color:#fff;border-color:#1864ab}
-#fbox button[aria-pressed="true"]{background:#e8590c;color:#fff;border-color:#e8590c}
-#fbox input[type=text]{flex:1;min-width:120px}
-#fClose{margin-left:auto}
+.seg{display:inline-flex;border:1px solid #1864ab;border-radius:8px;overflow:hidden}
+.seg label{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;font-weight:700;color:#1864ab;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:#1864ab;color:#fff}
+.sheet{position:absolute;left:8px;right:8px;bottom:84px;z-index:24;max-height:72%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35);font-size:15px}
+.sheet[hidden],#isCross[hidden]{display:none}
+.sheet .frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:5px 0}
+.sheet .frow b{font-size:16px}
+.sheet .x{margin-left:auto}
+.sheet img{display:block;max-width:100%;max-height:220px;margin:4px auto;border-radius:8px}
+.sheet textarea,.sheet input[type=text],.sheet select{box-sizing:border-box;font-size:16px;border:1px solid #adb5bd;border-radius:8px;padding:8px;min-height:44px}
+.sheet textarea{width:100%;min-height:72px}
+.sheet input[type=text]{flex:1;min-width:120px}
+.sheet button{min-height:44px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 12px}
+.sheet button.primary{background:#c92a2a;color:#fff;border-color:#c92a2a}
+.sheet.blue button.primary{background:#1864ab;border-color:#1864ab}
+.mic[aria-pressed="true"]{background:#c92a2a!important;color:#fff;border-color:#c92a2a!important}
 .fnote{color:#495057;font-size:13px}
-.fchk{display:inline-flex;align-items:center;gap:4px;min-height:36px}
-.fsec{border-top:1px solid #dee2e6;margin-top:6px;padding-top:4px}
-.fh{margin:2px 0;font-weight:700}
-#fList{list-style:none;margin:2px 0;padding:0;max-height:140px;overflow:auto}
-#fList li{display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px dashed #e9ecef;font-size:14px}
-#fList li span{flex:1}
-#fList li button{min-height:32px;padding:0 8px}
-#fArea{width:100%;min-height:90px}
 .fme{width:16px;height:16px;border-radius:50%;background:#1c7ed6;border:3px solid #fff;box-shadow:0 0 0 2px #1c7ed6}
-.fpt{background:#fff;border:2px solid #e8590c;border-radius:10px;padding:1px 6px;font:600 12px/1.3 sans-serif;color:#212529;white-space:nowrap}
-#isSec .frow b{font-size:16px}
-#isList{list-style:none;margin:2px 0;padding:0;max-height:150px;overflow:auto}
+.fpt{background:#fff;border:2px solid #e8590c;border-radius:10px;padding:1px 6px;font:600 12px/1.3 sans-serif;color:#212529;white-space:nowrap;cursor:pointer}
+.fpt.mine{border-style:dashed}
+#isList{list-style:none;margin:2px 0;padding:0;max-height:200px;overflow:auto}
 #isList li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #e9ecef;font-size:14px}
 #isList li span{flex:1}
 #isList li small,#isHist small{color:#666}
 #isHist table{width:100%;border-collapse:collapse;font-size:13px}#isHist td,#isHist th{border-bottom:1px solid #e9ecef;padding:3px 4px;text-align:left;vertical-align:top}
 .ispin{background:#c92a2a;color:#fff;border:2px solid #fff;border-radius:14px;padding:3px 8px;font:700 13px/1.2 sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.45);white-space:nowrap;cursor:pointer;min-height:30px}
 .ispin.new{background:#1864ab}
-#isBox,#isCard{position:absolute;left:8px;right:8px;bottom:80px;z-index:24;max-height:70%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35);font-size:15px}
-#isBox[hidden],#isCard[hidden],#isCross[hidden]{display:none}
-#isBox img,#isCard img{display:block;max-width:100%;max-height:220px;margin:4px auto;border-radius:8px}
-#isBox textarea,#isCard input{width:100%;box-sizing:border-box;font-size:15px;border:1px solid #adb5bd;border-radius:8px;padding:8px;min-height:44px}
-#isBox textarea{min-height:70px}
-#isBox button,#isCard button{min-height:42px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 12px}
-#isBox button.primary,#isCard button.primary,#isSec button.primary{background:#c92a2a;color:#fff;border-color:#c92a2a}
 #isCross{position:absolute;left:50%;top:50%;z-index:23;width:36px;height:36px;margin:-18px 0 0 -18px;pointer-events:none;border:2px solid #1864ab;border-radius:50%;box-shadow:0 0 0 2px #fff}
 #isCross:before,#isCross:after{content:"";position:absolute;background:#1864ab}#isCross:before{left:16px;top:-10px;width:2px;height:54px}#isCross:after{top:16px;left:-10px;height:2px;width:54px}
 .iswarn{color:#c92a2a;font-size:13px;margin:2px 0}
@@ -185,52 +182,57 @@ body.drawing .glab{pointer-events:none}
     <div class="mapbox">
      <div class="mwrap">
       <div id="kmap"></div>
-      <button type="button" id="fBtn" aria-pressed="false" title="현장 문제 사진 올리기, 내 위치 보며 걸은 길·구조물 기록">📍 현장</button>
+      <div class="mbtns">
+       <button type="button" id="isBtn" class="mbtn red" title="정비할 곳 사진을 찍어 올려요. 모두에게 보이고, 해결하면 사라져요">📷 사진</button>
+       <button type="button" id="isListBtn" class="mbtn" title="남은 문제 목록·해결 내역" aria-label="남은 문제 목록">📋 <span id="isCnt">0</span></button>
+       <button type="button" id="fBtn" class="mbtn" aria-pressed="false" title="내 위치로 가서 지도를 눌러 구조물(점·선·구역)을 추가해요">📍 현장</button>
+      </div>
       <div id="fpad" hidden></div>
-      <div id="fmini" hidden><span id="fMiniInfo">지도를 눌러 점을 찍으세요 (끌면 지도 이동)</span><button type="button" id="fMUndo">↶</button><button type="button" id="fMSave" class="primary">저장</button><button type="button" id="fMEnd">찍기 끝</button></div>
+      <div id="fmini" hidden>
+       <span id="fMiniInfo">지도를 톡 눌러 점을 찍으세요</span>
+       <div class="seg" role="radiogroup" aria-label="모양"><label><input type="radio" name="fShape" value="점">점</label><label><input type="radio" name="fShape" value="선" checked>선</label><label><input type="radio" name="fShape" value="면">구역</label></div>
+       <button type="button" id="fHere" title="지금 내 위치에 점 찍기">📍 여기</button><button type="button" id="fMUndo" aria-label="점 하나 취소">↶</button><button type="button" id="fMOk" class="primary">✓ 확인</button><button type="button" id="fMEnd" aria-label="현장 모드 끝내기">끝</button>
+       <span id="fGps" class="fnote"></span>
+      </div>
+      <div id="fForm" class="sheet blue" hidden>
+       <div class="frow"><b>구조물 추가</b><span id="fFormInfo" class="fnote"></span></div>
+       <div class="frow"><select id="fKind" aria-label="종류"><option>벤치</option><option>파고라</option><option>급수전</option><option>스프링클러·관수</option><option>안내판</option><option>조명</option><option>쓰레기통</option><option>화장실</option><option>나무</option><option>화단</option><option>포장·광장</option><option>길</option><option>울타리</option><option>기타</option></select></div>
+       <textarea id="fText" maxlength="300" placeholder="내용을 적거나 🎤 말로 입력 (예: 목재 벤치 2개, 북쪽 끝 파손)"></textarea>
+       <div class="frow"><button type="button" id="fMic" class="mic">🎤 말로 입력</button><input id="fWho" type="text" maxlength="20" placeholder="내 이름" aria-label="내 이름" style="max-width:130px"></div>
+       <div class="frow"><button type="button" id="fSave" class="primary">저장</button><button type="button" id="fBack">점 더 찍기</button><button type="button" id="fCancel">취소</button></div></div>
+      <div id="fCard" class="sheet blue" hidden>
+       <div class="frow"><b id="fCTitle">구조물</b><button type="button" id="fCClose" class="x" aria-label="닫기">✕</button></div>
+       <p id="fCText" style="margin:4px 0;font-weight:600"></p><p id="fCMeta" class="fnote"></p>
+       <div class="frow"><button type="button" id="fCDel">지우기</button></div></div>
       <div id="isCross" hidden></div>
-      <div id="isBox" hidden>
-       <div class="frow"><b>📷 현장 문제 올리기</b></div>
+      <div id="isBox" class="sheet" hidden>
+       <div class="frow"><b>📷 정비할 곳 올리기</b></div>
        <img id="isPrev" alt="찍은 사진" hidden>
        <p class="iswarn">사람 얼굴·차 번호판·개인정보가 나오지 않게 찍어 주세요.</p>
-       <textarea id="isText" maxlength="500" placeholder="무엇이 문제인지, 무엇을 해야 하는지 적어 주세요 (예: 벤치 다리 부러짐, 교체 필요)"></textarea>
+       <textarea id="isText" maxlength="500" placeholder="무엇을 해야 하는지 적거나 🎤 말로 입력 (예: 벤치 다리 부러짐, 교체 필요)"></textarea>
+       <div class="frow"><button type="button" id="isMic" class="mic">🎤 말로 입력</button><input id="isName" type="text" maxlength="20" placeholder="내 이름" aria-label="내 이름" style="max-width:130px"></div>
        <p id="isLoc" class="fnote">위치 찾는 중…</p>
-       <div class="frow"><button type="button" id="isMove">위치 고치기(십자 보기)</button><button type="button" id="isCenter">십자 자리로 정하기</button></div>
-       <div class="frow"><button type="button" id="isSend" class="primary">올리기</button><button type="button" id="isCancel">취소</button></div></div>
-      <div id="isCard" hidden>
-       <div class="frow"><b id="isCTitle">현장 문제</b><button type="button" id="isCClose" aria-label="닫기" style="margin-left:auto">✕</button></div>
+       <div class="frow"><button type="button" id="isMove">위치 고치기</button><button type="button" id="isCenter" hidden>십자 자리로 정하기</button></div>
+       <div class="frow"><button type="button" id="isSend" class="primary">올리기</button><button type="button" id="isRetake">다시 찍기</button><button type="button" id="isCancel">취소</button></div></div>
+      <div id="isCard" class="sheet" hidden>
+       <div class="frow"><b id="isCTitle">정비할 곳</b><button type="button" id="isCClose" class="x" aria-label="닫기">✕</button></div>
        <img id="isCImg" alt="현장 사진" hidden>
        <p id="isCText" style="margin:4px 0;font-weight:600"></p>
        <p id="isCMeta" class="fnote"></p><p id="isCRes" class="fnote"></p>
-       <input id="isCMemo" type="text" maxlength="300" placeholder="해결 메모 (안 써도 돼요)" aria-label="해결 메모">
-       <div class="frow"><button type="button" id="isCDone" class="primary">✅ 해결했어요</button></div></div>
-      <div id="fbox" hidden>
-       <div class="frow"><b>📍 현장 기록</b><span id="fGps" class="fnote">위치 꺼짐</span><button type="button" id="fClose" aria-label="닫기">✕</button></div>
-       <div class="frow"><button type="button" id="fLoc">내 위치 켜기</button><label class="fchk"><input type="checkbox" id="fFollow" checked> 내 위치 따라가기</label></div>
-       <div class="fsec" id="isSec"><p class="fh">📷 현장 문제 <span class="fnote">남은 것 <span id="isCnt">0</span>건 · 같이 일하는 분 모두 봐요</span></p>
-        <div id="isSetup" hidden>
-         <p class="fnote">처음 한 번만: 구글 시트 웹 앱 주소를 붙여 넣거나, 받은 공유 링크로 열어 주세요.</p>
-         <div class="frow"><input id="isUrl" type="text" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" aria-label="공유 주소"><button type="button" id="isUrlSave" class="primary">공유 주소 넣기</button></div>
-         <div class="frow"><button type="button" id="isDemo">시험 모드로 써 보기</button></div></div>
-        <div id="isMain" hidden>
-         <p id="isDemoNote" class="iswarn" hidden>시험 모드: 이 기기에만 저장돼요. 다른 분은 못 봐요.</p>
-         <div class="frow"><input id="isName" type="text" maxlength="20" placeholder="내 이름" aria-label="내 이름" style="max-width:140px"><button type="button" id="isShot" class="primary">📷 사진 찍어 올리기</button></div>
-         <ul id="isList"></ul>
-         <div class="frow"><button type="button" id="isHistBtn">해결 내역</button><button type="button" id="isRefresh">새로고침</button><button type="button" id="isShare">같이 쓸 링크 복사</button><button type="button" id="isReset">주소 지우기</button></div>
-         <div id="isHist" hidden></div></div>
-        <input id="isFile" type="file" accept="image/*" capture="environment" hidden></div>
-       <div class="fsec"><p class="fh">걸은 길</p>
-        <div class="frow"><button type="button" id="fTrk" class="primary">기록 시작</button><span id="fTrkInfo" class="fnote"></span></div></div>
-       <div class="fsec"><p class="fh">구조물 추가</p>
-        <div class="frow"><select id="fKind" aria-label="종류"><option>벤치</option><option>파고라</option><option>급수전</option><option>스프링클러·관수</option><option>안내판</option><option>조명</option><option>쓰레기통</option><option>화장실</option><option>나무</option><option>화단</option><option>포장·광장</option><option>길</option><option>기타</option></select>
-         <input id="fName" type="text" maxlength="60" placeholder="이름·메모 (안 써도 돼요)" aria-label="이름·메모"></div>
-        <div class="frow" role="radiogroup" aria-label="모양"><label class="fchk"><input type="radio" name="fShape" value="점" checked> 점</label><label class="fchk"><input type="radio" name="fShape" value="선"> 선</label><label class="fchk"><input type="radio" name="fShape" value="면"> 면</label></div>
-        <div class="frow"><button type="button" id="fHere">내 위치 찍기</button><button type="button" id="fTap" aria-pressed="false">지도 눌러 찍기</button><button type="button" id="fUndo">↶</button><button type="button" id="fSave" class="primary">저장</button></div>
-        <p id="fDraft" class="fnote"></p></div>
-       <div class="fsec"><p class="fh">기록 <span id="fCnt">0</span>건</p><ul id="fList"></ul>
-        <div class="frow"><button type="button" id="fCopy" class="primary">현장 기록 모아서 복사</button></div>
-        <textarea id="fArea" readonly hidden></textarea></div>
-      </div>
+       <input id="isCMemo" type="text" maxlength="300" placeholder="해결 메모 (안 써도 돼요)" aria-label="해결 메모" style="width:100%">
+       <div class="frow"><button type="button" id="isCDone" class="primary">✅ 완료</button></div></div>
+      <div id="isSheet" class="sheet" hidden>
+       <div class="frow"><b>📋 남은 정비 사진</b><button type="button" id="isSClose" class="x" aria-label="닫기">✕</button></div>
+       <div id="isSetup" hidden>
+        <p class="fnote">처음 한 번만: 받은 공유 링크로 열거나, 구글 시트 웹 앱 주소를 붙여 넣어 주세요.</p>
+        <div class="frow"><input id="isUrl" type="text" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" aria-label="공유 주소"><button type="button" id="isUrlSave" class="primary">공유 주소 넣기</button></div>
+        <div class="frow"><button type="button" id="isDemo">시험 모드로 써 보기</button></div></div>
+       <div id="isMain" hidden>
+        <p id="isDemoNote" class="iswarn" hidden>시험 모드: 이 기기에만 저장돼요. 다른 분은 못 봐요.</p>
+        <ul id="isList"></ul>
+        <div class="frow"><button type="button" id="isHistBtn">해결 내역</button><button type="button" id="isRefresh">새로고침</button><button type="button" id="isShare">같이 쓸 링크 복사</button><button type="button" id="isReset">주소 지우기</button></div>
+        <div id="isHist" hidden></div></div></div>
+      <input id="isFile" type="file" accept="image/*" capture="environment" hidden>
       <button type="button" id="lockBtn" aria-pressed="false" title="켜면 지도 이동·확대만 되고 정원·구간이 눌리지 않아요">🔓 잠금</button>
       <div id="pen" role="application" aria-label="그리기 영역" hidden></div>
       <div id="cbox" hidden>
@@ -401,12 +403,13 @@ body.drawing .glab{pointer-events:none}
    <li><b>정원과 관리 구분</b>: 정원마다 자리·면적과 작가·참여·동행·매력정원 구분을 색으로 봅니다. 정원을 누르면 정보가 나와요.</li>
    <li><b>산책로·데크·다리</b>: 데크(갈색)와 다리(보라색)는 처음부터 보이고, '산책로' 칸을 켜면 길이 보여요.</li>
    <li><b>확인이 필요한 곳</b>: 점선 정원은 자리를 아직 확인 중인 곳이고, '이름 확인 필요 구역'을 켜면 이름을 모르는 칸이 회색 점선으로 보여요.</li>
-   <li><b>현장 문제 공유</b>: 📍 현장에서 사진을 찍어 올리면 그 자리에 표시되고, 같이 일하는 사람이 모두 봅니다. 해결을 누르면 지도에서 사라지고 누가 언제 해결했는지 내역이 남아요.</li>
+   <li><b>정비 사진 공유</b>: 📷 사진으로 올리면 그 자리에 표시되고 같이 일하는 사람이 모두 봅니다. 완료를 누르면 지도에서 사라지고 누가 언제 해결했는지 내역이 남아요.</li>
   </ul>
   <h2>쓰는 법</h2>
   <ul class="rules">
    <li><b>🔓 잠금</b>: 켜면 지도 이동·확대만 되고 정원이 눌리지 않아요. 현장에서 볼 때 편해요.</li>
-   <li><b>📍 현장</b>: 내 위치를 보며 문제 사진을 올리거나, 걸은 길·구조물을 기록해요.</li>
+   <li><b>📷 사진</b>: 정비할 곳을 찍고 글이나 🎤 말로 내용을 적으면 그 자리에 핀이 서요. 모두 보고, 해결한 사람이 ✅ 완료를 누르면 사라져요. 📋는 남은 목록과 해결 내역이에요.</li>
+   <li><b>📍 현장</b>: 내 위치로 간 뒤 지도를 톡톡 눌러 점·선·구역을 그리고, ✓ 확인을 눌러 종류와 내용을 적으면 구조물로 저장돼요.</li>
    <li><b>코멘트</b>: 정원이나 길을 눌러 고칠 점을 적고 '코멘트·정원 정보 모아서 복사'로 한 번에 보내 주세요. 반영되면 저절로 지워져요.</li>
   </ul>
   <h2>위치 정확도</h2>

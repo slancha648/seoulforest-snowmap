@@ -1,4 +1,4 @@
-/* 서울숲 지도 — 현장 문제 공유
+/* 서울숲 지도 — 📷 정비 사진 공유(지도 위 사진 버튼)
    휴대폰으로 사진을 찍으면 그 자리에 핀이 서고, 같이 일하는 사람 모두 지도에서 봐요.
    해결한 사람이 '해결했어요'를 누르면 지도에서 사라지고, 누가·언제 해결했는지는 구글 시트에 남아요.
    저장소: 구글 시트(Apps Script 웹 앱, tools/현장문제_구글시트.gs). 웹 앱 주소는 페이지에 넣지 않고
@@ -7,8 +7,9 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-if(!$('isSec'))return;
-const KEY_URL='seoulforest-issue-url',KEY_NAME='seoulforest-issue-name',KEY_DEMO='seoulforest-issue-demo';
+if(!$('isBtn'))return;
+if(new URLSearchParams(location.search).has('clean')){document.querySelector('.mbtns').hidden=true;return}
+const KEY_URL='seoulforest-issue-url',KEY_NAME='seoulforest-issue-name',KEY_DEMO='seoulforest-issue-demo',KEY_DEMO_S='seoulforest-struct-demo';
 const SF=()=>window.SF||{};const K=()=>window.kakao&&kakao.maps;
 const toast=t=>{if(SF().toast)SF().toast(t);else alert(t)};
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
@@ -24,7 +25,11 @@ function dget(){try{return JSON.parse(ls(KEY_DEMO)||'[]')}catch(e){return []}}
 function dset(a){try{localStorage.setItem(KEY_DEMO,JSON.stringify(a));return true}catch(e){toast('기기 저장 공간이 모자라요. 시험 기록을 지워 주세요');return false}}
 async function api(body){
   if(demo()){const a=dget();
-    if(!body){return {ok:true,items:a}}
+    let S=[];try{S=JSON.parse(ls(KEY_DEMO_S)||'[]')}catch(e){}
+    const sset=()=>{try{localStorage.setItem(KEY_DEMO_S,JSON.stringify(S));return true}catch(e){return false}};
+    if(!body){return {ok:true,items:a,structs:S.filter(x=>x.state!=='삭제')}}
+    if(body.action==='sadd'){const no=Math.max(0,...S.map(x=>x.no))+1;S.push({no,t:new Date().toISOString(),by:body.by,kind:body.kind,shape:body.shape,text:body.text,pts:body.pts,state:''});return sset()?{ok:true,no}:{ok:false,error:'저장 못 함'}}
+    if(body.action==='sdel'){const it=S.find(x=>x.no===body.no);if(it){it.state='삭제';it.dby=body.by;sset()}return {ok:true}}
     if(body.action==='add'){const no=Math.max(0,...a.map(x=>x.no))+1;a.push({no,t:new Date().toISOString(),by:body.by,lat:body.lat,lng:body.lng,acc:body.acc,src:body.src,text:body.text,photo:body.photo,state:'미해결',rt:'',rby:'',rmemo:''});return dset(a)?{ok:true,no}:{ok:false,error:'저장 못 함'}}
     if(body.action==='resolve'){const it=a.find(x=>x.no===body.no);if(!it)return {ok:false,error:'번호를 못 찾았어요'};if(it.state==='해결')return {ok:true,already:true,rby:it.rby};Object.assign(it,{state:'해결',rt:new Date().toISOString(),rby:body.by,rmemo:body.memo});dset(a);return {ok:true}}}
   if(!url())throw new Error('공유 주소가 아직 없어요');
@@ -33,14 +38,14 @@ async function api(body){
 const photoSrc=it=>!it.photo?'':it.photo.startsWith('data:')?it.photo:'https://drive.google.com/thumbnail?id='+encodeURIComponent(it.photo)+'&sz=w1000';
 /* ---- 목록·핀 ---- */
 let items=[],pins=[];
-async function load(quiet){if(!url()){draw();return}
-  try{const j=await api();items=j.items||[];draw()}catch(e){if(!quiet)toast('현장 문제를 못 불러왔어요: '+e.message)}}
+async function load(quiet){if(!url()){draw();if(window.SFF)SFF.setStructs(null);return}
+  try{const j=await api();items=j.items||[];draw();if(window.SFF)SFF.setStructs(j.structs)}catch(e){if(!quiet)toast('정비 사진을 못 불러왔어요: '+e.message)}}
 const open=()=>items.filter(x=>x.state!=='해결');
 function draw(){const k=K(),map=SF().map;pins.forEach(o=>o.setMap(null));pins=[];
   $('isCnt').textContent=open().length;$('isSetup').hidden=!!url();$('isMain').hidden=!url();$('isDemoNote').hidden=!demo();
   const ul=$('isList');ul.innerHTML='';
   open().slice().reverse().forEach(it=>{const li=document.createElement('li');li.innerHTML='<span>'+esc(it.no+'. '+(it.text||'(내용 없음)'))+'<br><small>'+esc(it.by+' · '+when(it.t))+'</small></span>';
-    const b=document.createElement('button');b.type='button';b.textContent='보기';b.addEventListener('click',()=>card(it,true));li.appendChild(b);ul.appendChild(li)});
+    const b=document.createElement('button');b.type='button';b.textContent='보기';b.addEventListener('click',()=>{$('isSheet').hidden=true;card(it,true)});li.appendChild(b);ul.appendChild(li)});
   if(!open().length)ul.innerHTML='<li class="fnote">지금 남은 문제가 없어요</li>';
   if(!k||!map)return;
   for(const it of open()){const d=document.createElement('button');d.type='button';d.className='ispin';d.textContent='📷'+it.no;d.title=it.text||'';d.addEventListener('click',e=>{e.stopPropagation();card(it,false)});
@@ -49,26 +54,44 @@ function draw(){const k=K(),map=SF().map;pins.forEach(o=>o.setMap(null));pins=[]
 let cur=null;
 function card(it,go){cur=it;const k=K(),map=SF().map;if(go&&map){map.setCenter(new k.LatLng(it.lat,it.lng));if(map.getLevel()>2)map.setLevel(2)}
   const src=photoSrc(it);$('isCImg').hidden=!src;if(src){$('isCImg').src=src}
-  $('isCTitle').textContent=it.no+'번 현장 문제';
+  $('isCTitle').textContent=it.no+'번 정비할 곳';
   $('isCText').textContent=it.text||'(내용 없음)';
   $('isCMeta').textContent='올린 사람 '+(it.by||'?')+' · '+when(it.t)+(it.acc?' · 위치 정확도 ±'+Math.round(it.acc)+'m':'')+(it.src?' ('+it.src+')':'');
   $('isCDone').hidden=it.state==='해결';$('isCMemo').hidden=it.state==='해결';$('isCMemo').value='';
   $('isCRes').textContent=it.state==='해결'?('해결: '+(it.rby||'?')+' · '+when(it.rt)+(it.rmemo?' · '+it.rmemo:'')):'';
-  $('isCard').hidden=false}
+  $('isSheet').hidden=true;$('isCard').hidden=false}
 $('isCClose').addEventListener('click',()=>{$('isCard').hidden=true});
 $('isCDone').addEventListener('click',async()=>{if(!cur)return;const by=myName();if(!by)return;
-  if(!confirm(cur.no+'번 문제를 해결로 표시할까요? 지도에서 사라지고, 해결한 사람('+by+')과 시각은 내역에 남아요.'))return;
+  if(!confirm(cur.no+'번을 완료로 표시할까요? 지도에서 사라지고, 완료한 사람('+by+')과 시각은 해결 내역에 남아요.'))return;
   $('isCDone').disabled=true;
-  try{const j=await api({action:'resolve',no:cur.no,by,memo:$('isCMemo').value.trim()});toast(j.already?('이미 '+(j.rby||'다른 분')+'이 해결로 표시했어요'):'해결로 표시했어요');$('isCard').hidden=true;await load(true)}
+  try{const j=await api({action:'resolve',no:cur.no,by,memo:$('isCMemo').value.trim()});toast(j.already?('이미 '+(j.rby||'다른 분')+'이 완료했어요'):'완료로 표시했어요');$('isCard').hidden=true;await load(true)}
   catch(e){toast('저장 못 했어요: '+e.message)}finally{$('isCDone').disabled=false}});
 /* ---- 이름 ---- */
-function myName(){let n=($('isName').value||'').trim();if(!n){n=(prompt('이름을 적어 주세요. 누가 올리고 해결했는지 남아요.',ls(KEY_NAME)||'')||'').trim();if(!n)return '';$('isName').value=n}ls(KEY_NAME,n);return n}
+function myName(){let n=($('isName').value||ls(KEY_NAME)||'').trim();if(!n){n=(prompt('이름을 적어 주세요. 누가 올리고 해결했는지 남아요.',ls(KEY_NAME)||'')||'').trim();if(!n)return '';$('isName').value=n}ls(KEY_NAME,n);return n}
 $('isName').value=ls(KEY_NAME)||'';$('isName').addEventListener('change',()=>ls(KEY_NAME,$('isName').value.trim()));
+/* ---- 말로 입력(휴대폰 받아쓰기). 안 되는 브라우저는 키보드의 🎤 버튼을 쓰도록 안내 ---- */
+let rec=null,recBtn=null;
+function micStop(){if(rec){try{rec.stop()}catch(e){}}}
+function mic(btn,ta){btn.addEventListener('click',()=>{
+  if(rec&&recBtn===btn){micStop();return}micStop();
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ta.focus();toast('이 휴대폰은 바로 받아쓰기가 안 돼요. 키보드의 🎤 버튼을 눌러 말해 주세요');return}
+  const r=new SR();r.lang='ko-KR';r.interimResults=true;r.continuous=false;const base=ta.value?ta.value.replace(/\s*$/,' '):'';
+  r.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;ta.value=base+t};
+  r.onerror=e=>{toast(e.error==='not-allowed'?'마이크 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요':'말을 못 알아들었어요. 다시 눌러 주세요')};
+  r.onend=()=>{btn.setAttribute('aria-pressed','false');btn.textContent='🎤 말로 입력';if(rec===r){rec=null;recBtn=null}};
+  rec=r;recBtn=btn;btn.setAttribute('aria-pressed','true');btn.textContent='■ 말하는 중… (끝내기)';try{r.start()}catch(e){rec=null;btn.setAttribute('aria-pressed','false');btn.textContent='🎤 말로 입력'}})}
+mic($('isMic'),$('isText'));
 /* ---- 사진 찍어 올리기 ---- */
 let draft=null,dpin=null;
-$('isShot').addEventListener('click',()=>{if(!myName())return;$('isFile').value='';$('isFile').click()});
+/* 📷 사진: 누르면 바로 카메라. 공유 주소가 없으면 목록 창에서 먼저 설정 */
+function shoot(){if(!url()){$('isSheet').hidden=false;draw();toast('처음 한 번만 공유 주소를 넣어 주세요');return}$('isFile').value='';$('isFile').click()}
+$('isBtn').addEventListener('click',shoot);
+$('isRetake').addEventListener('click',shoot);
+$('isListBtn').addEventListener('click',()=>{const h=$('isSheet').hidden;$('isSheet').hidden=!h;if(h){$('isCard').hidden=true;draw();load(true)}});
+$('isSClose').addEventListener('click',()=>{$('isSheet').hidden=true});
 $('isFile').addEventListener('change',async()=>{const f=$('isFile').files[0];if(!f)return;
-  draft={text:'',photo:'',lat:null,lng:null,acc:null,src:''};$('isText').value='';$('isLoc').textContent='위치 찾는 중…';$('isPrev').hidden=true;$('isBox').hidden=false;$('isSend').disabled=true;
+  const keepText=draft?$('isText').value:'';draft={text:'',photo:'',lat:null,lng:null,acc:null,src:''};$('isText').value=keepText;$('isName').value=ls(KEY_NAME)||'';$('isSheet').hidden=true;$('isCard').hidden=true;$('isLoc').textContent='위치 찾는 중…';$('isPrev').hidden=true;$('isBox').hidden=false;$('isSend').disabled=true;
   const [gps,img,pos]=await Promise.all([exifGps(f).catch(()=>null),shrink(f).catch(()=>null),here().catch(()=>null)]);
   if(!img){toast('사진을 못 읽었어요');$('isBox').hidden=true;draft=null;return}
   draft.photo=img;$('isPrev').src=img;$('isPrev').hidden=false;
@@ -81,13 +104,13 @@ function setLoc(lat,lng,acc,src){draft.lat=lat;draft.lng=lng;draft.acc=acc;draft
   $('isLoc').textContent='위치: '+src+(acc?' ±'+Math.round(acc)+'m':'');const k=K(),map=SF().map;if(!k||!map)return;
   const ll=new k.LatLng(lat,lng);if(!dpin){const d=document.createElement('div');d.className='ispin new';d.textContent='📷 여기';dpin=new k.CustomOverlay({position:ll,content:d,xAnchor:.5,yAnchor:1.1,zIndex:13})}
   dpin.setPosition(ll);dpin.setMap(map);map.setCenter(ll)}
-$('isCenter').addEventListener('click',()=>{const c=SF().map&&SF().map.getCenter();if(!c||!draft)return;setLoc(c.getLat(),c.getLng(),null,'지도에서 고름')});
-function closeBox(){$('isBox').hidden=true;draft=null;if(dpin)dpin.setMap(null);$('isCross').hidden=true}
+$('isCenter').addEventListener('click',()=>{const c=SF().map&&SF().map.getCenter();if(!c||!draft)return;setLoc(c.getLat(),c.getLng(),null,'지도에서 고름');$('isCross').hidden=true;$('isCenter').hidden=true});
+function closeBox(){$('isBox').hidden=true;draft=null;if(dpin)dpin.setMap(null);$('isCross').hidden=true;$('isCenter').hidden=true;micStop()}
 $('isCancel').addEventListener('click',closeBox);
-$('isMove').addEventListener('click',()=>{$('isCross').hidden=!$('isCross').hidden});
+$('isMove').addEventListener('click',()=>{const on=$('isCross').hidden;$('isCross').hidden=!on;$('isCenter').hidden=!on;if(on)toast('지도를 끌어 십자를 그 자리에 맞추고 \'십자 자리로 정하기\'를 누르세요')});
 $('isSend').addEventListener('click',async()=>{if(!draft)return;const by=myName();if(!by)return;
   if(draft.lat==null){toast('위치를 정해 주세요');return}
-  draft.text=$('isText').value.trim();if(!draft.text&&!confirm('내용 없이 사진만 올릴까요?'))return;
+  micStop();draft.text=$('isText').value.trim();if(!draft.text&&!confirm('내용 없이 사진만 올릴까요?'))return;
   $('isSend').disabled=true;$('isSend').textContent='올리는 중…';
   try{const j=await api({action:'add',by,lat:draft.lat,lng:draft.lng,acc:draft.acc,src:draft.src,text:draft.text,photo:draft.photo});toast(j.no+'번으로 올렸어요');closeBox();await load(true)}
   catch(e){toast('못 올렸어요: '+e.message)}finally{$('isSend').disabled=false;$('isSend').textContent='올리기'}});
@@ -117,7 +140,7 @@ $('isRefresh').addEventListener('click',()=>load(false).then(()=>toast('새로 �
 /* ---- 처음 설정 ---- */
 $('isUrlSave').addEventListener('click',()=>{const u=$('isUrl').value.trim();
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){toast('https://script.google.com/macros/s/…/exec 모양의 웹 앱 주소를 붙여 넣어 주세요');return}
-  ls(KEY_URL,u);$('isUrl').value='';load(false)});
+  ls(KEY_URL,u);$('isUrl').value='';load(false);toast('공유 주소를 넣었어요. 이제 📷 사진을 쓸 수 있어요')});
 $('isDemo').addEventListener('click',()=>{ls(KEY_URL,'demo');load(false);toast('시험 모드예요. 이 기기에만 저장돼요')});
 $('isReset').addEventListener('click',()=>{if(!confirm('이 기기에 넣어 둔 공유 주소를 지울까요?'+(demo()?' (시험 기록도 지워요)':'')))return;if(demo())ls(KEY_DEMO,null);ls(KEY_URL,null);items=[];draw()});
 $('isShare').addEventListener('click',async()=>{if(!url()||demo()){toast('공유 주소를 넣은 뒤에 쓸 수 있어요');return}
@@ -126,5 +149,6 @@ $('isShare').addEventListener('click',async()=>{if(!url()||demo()){toast('공유
 /* 지도가 뜨면 핀을 그리고, 1분마다 새로 불러옴 */
 let tries=0;const iv=setInterval(()=>{if(SF().map){clearInterval(iv);load(true)}else if(++tries>60)clearInterval(iv)},500);
 setInterval(()=>{if(url()&&document.visibilityState==='visible')load(true)},60000);
+window.SFI={api,url,demo,mic,micStop,name:()=>ls(KEY_NAME)||'',setName:n=>ls(KEY_NAME,n),reload:()=>load(true)};
 draw();
 })();
