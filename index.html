@@ -14,7 +14,12 @@
 #fBtn{position:absolute;left:8px;bottom:28px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
 #fBtn[aria-pressed="true"]{background:#1864ab;color:#fff;border-color:#1864ab}
 #fpad{position:absolute;inset:0;z-index:7;cursor:crosshair;touch-action:none}
-#fbox{position:absolute;left:8px;right:8px;bottom:80px;z-index:21;max-height:58%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);font-size:15px}
+#fmini{position:absolute;left:8px;right:8px;top:8px;z-index:22;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border-radius:10px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.3);font-size:14px}
+#fmini[hidden]{display:none}
+#fmini span{flex:1;min-width:120px}
+#fmini button{min-height:40px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
+#fmini button.primary{background:#1864ab;color:#fff;border-color:#1864ab}
+#fbox{position:absolute;left:8px;right:8px;bottom:80px;z-index:21;max-height:50%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);font-size:15px}
 #fbox .frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 #fbox .frow b{font-size:16px}
 #fbox button,#fbox select,#fbox input[type=text]{min-height:40px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
@@ -164,6 +169,7 @@ body.drawing .glab{pointer-events:none}
       <div id="kmap"></div>
       <button type="button" id="fBtn" aria-pressed="false" title="현장에서 내 위치를 보며 걸은 길·구조물을 기록해요">📍 현장</button>
       <div id="fpad" hidden></div>
+      <div id="fmini" hidden><span id="fMiniInfo">지도를 눌러 점을 찍으세요 (끌면 지도 이동)</span><button type="button" id="fMUndo">↶</button><button type="button" id="fMSave" class="primary">저장</button><button type="button" id="fMEnd">찍기 끝</button></div>
       <div id="fbox" hidden>
        <div class="frow"><b>📍 현장 기록</b><span id="fGps" class="fnote">위치 꺼짐</span><button type="button" id="fClose" aria-label="닫기">✕</button></div>
        <div class="frow"><button type="button" id="fLoc">내 위치 켜기</button><label class="fchk"><input type="checkbox" id="fFollow" checked> 내 위치 따라가기</label></div>

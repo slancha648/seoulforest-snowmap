@@ -57,7 +57,7 @@ const shape=()=>document.querySelector('input[name="fShape"]:checked').value;
 function addPt(p,acc){if(shape()==='점')dpts=[];dpts.push([R2(p[0]),R2(p[1])].concat(acc?[Math.round(acc)]:[]));drawDraft()}
 function drawDraft(){const k=K(),map=SF().map;dobj.forEach(o=>o.setMap(null));dobj=[];
   const s=shape();$('fDraft').textContent=dpts.length?('찍은 점 '+dpts.length+'개'+(s==='선'?' · '+Math.round(plen(dpts))+'m':s==='면'?' · '+Math.round(parea(dpts))+'㎡':'')+(s!=='점'&&dpts.length<(s==='선'?2:3)?' (점을 더 찍어 주세요)':'')):'';
-  if(!k||!map)return;const path=dpts.map(p=>new k.LatLng(p[0],p[1]));
+  miniInfo();if(!k||!map)return;const path=dpts.map(p=>new k.LatLng(p[0],p[1]));
   path.forEach(ll=>{const d=document.createElement('div');d.className='fdot';const o=new k.CustomOverlay({position:ll,content:d,xAnchor:.5,yAnchor:.5,zIndex:8});o.setMap(map);dobj.push(o)});
   if(path.length>=2){const o=s==='면'?new k.Polygon({path,strokeWeight:3,strokeColor:'#e8590c',fillColor:'#e8590c',fillOpacity:.25}):new k.Polyline({path,strokeWeight:4,strokeColor:'#e8590c'});o.setMap(map);dobj.push(o)}}
 document.querySelectorAll('input[name="fShape"]').forEach(r=>r.addEventListener('change',()=>{if(shape()==='점'&&dpts.length>1)dpts=dpts.slice(-1);drawDraft()}));
@@ -68,7 +68,12 @@ $('fSave').addEventListener('click',()=>{const s=shape(),need=s==='점'?1:s==='�
 
 /* 지도 눌러 찍기: 짧게 누르면 점, 끌면 지도 이동 */
 const pad=$('fpad');let pd=null;
-function tapOn(on){pad.hidden=!on;$('fTap').setAttribute('aria-pressed',on?'true':'false');$('fTap').textContent=on?'찍기 끝':'지도 눌러 찍기'}
+function tapOn(on){pad.hidden=!on;$('fTap').setAttribute('aria-pressed',on?'true':'false');$('fTap').textContent=on?'찍기 끝':'지도 눌러 찍기';
+  $('fmini').hidden=!on;if(on){$('fbox').hidden=true;$('fFollow').checked=false}else if($('fBtn').getAttribute('aria-pressed')==='true')$('fbox').hidden=false;miniInfo()}
+function miniInfo(){if($('fmini').hidden)return;const s=shape();$('fMiniInfo').textContent=$('fKind').value+' '+s+' · '+(dpts.length?('점 '+dpts.length+'개'+(s==='선'?' '+Math.round(plen(dpts))+'m':s==='면'?' '+Math.round(parea(dpts))+'㎡':'')):'지도를 눌러 점을 찍으세요 (끌면 지도 이동)')}
+$('fMUndo').addEventListener('click',()=>{dpts.pop();drawDraft()});
+$('fMSave').addEventListener('click',()=>{$('fSave').click();if(!dpts.length)tapOn(false)});
+$('fMEnd').addEventListener('click',()=>tapOn(false));
 $('fTap').addEventListener('click',()=>tapOn(pad.hidden));
 function padLL(e){const map=SF().map,r=$('kmap').getBoundingClientRect();const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX-r.left,e.clientY-r.top));return [q.getLat(),q.getLng()]}
 pad.addEventListener('pointerdown',e=>{e.preventDefault();try{pad.setPointerCapture(e.pointerId)}catch(_){}pd={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false}});
