@@ -286,8 +286,6 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
   let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
   if(k0)boot(k0);else $('keybox').classList.add('on');
 })();
-})();
-
 if(cGone&&$('cMsg'))$('cMsg').textContent='반영이 끝난 정원 '+cGone+'곳의 코멘트·그림은 지웠어요.';
-
 if($('lockBtn')){$('lockBtn').addEventListener('click',()=>setLock(!LOCK));setLock(LOCK)}
+})();
