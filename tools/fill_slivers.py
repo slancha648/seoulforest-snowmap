@@ -14,6 +14,11 @@ def xy(la, ln): return ((ln - 127.04) * 88200, (la - 37.545) * 111000)
 def ll(x, y): return '%.6f %.6f' % (y / 111000 + 37.545, x / 88200 + 127.04)
 def l7(x, y): return [round(y / 111000 + 37.545, 7), round(x / 88200 + 127.04, 7)]
 def big(g): return max(g.geoms, key=lambda q: q.area) if g.geom_type != 'Polygon' else g
+# 정원은 여러 조각(//)일 수 있어요. 가장 큰 조각만 남기면 나머지 조각이 사라지므로 20㎡ 이상 조각은 모두 남겨요
+def keep(g, mn=20):
+    ps = [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and q.area >= mn]
+    return unary_union(ps) if ps else big(g)
+def plist(g): return list(g.geoms) if hasattr(g, 'geoms') else [g]
 CP = os.path.join(ROOT, '구간.csv'); JP = os.path.join(ROOT, '산책로.json')
 rows = list(csv.DictReader(open(CP, encoding='utf-8-sig'))); F = list(rows[0].keys())
 G = {r['번호']: unary_union([Polygon([xy(*map(float, p.split())) for p in part.split(' / ')]).buffer(0) for part in r['좌표'].split(' // ')]) for r in rows if r['종류'] == '정원'}
@@ -37,9 +42,9 @@ for _ in range(a.passes):
             if q.intersection(g.convex_hull).area < 0.5 * q.area: continue  # 정원 모서리 밖으로 길 따라 뻗은 조각은 자투리가 아님(붙이면 혀처럼 튀어나오고 홈이 생김, R26)
             if True: (toP if q.intersection(CB).area > 0.25 * q.area else toG).append(q)
         if toG:
-            u = big(g.union(unary_union([t.buffer(0.1, join_style=2) for t in toG])).difference(P.buffer(0.05, join_style=2)))
-            if not oth.is_empty: u = big(u.difference(oth))
-            G[k] = Polygon(big(u.buffer(-0.4, join_style=2).buffer(0.4, join_style=2)).exterior.coords).simplify(0.3)
+            u = keep(g.union(unary_union([t.buffer(0.1, join_style=2) for t in toG])).difference(P.buffer(0.05, join_style=2)))
+            if not oth.is_empty: u = keep(u.difference(oth))
+            G[k] = unary_union([Polygon(q.exterior.coords).simplify(0.3) for q in plist(keep(u.buffer(-0.4, join_style=2).buffer(0.4, join_style=2)))])
         for q in toP:
             sid = min(SG, key=lambda s: SG[s].distance(q))
             nu = big(SG[sid].union(q.buffer(0.1, join_style=2)).difference(unary_union([G[o] for o in G if G[o].distance(q) < 6])))
@@ -48,7 +53,7 @@ for _ in range(a.passes):
 for k in a.gardens:
     print('%s: 정원에 붙임 %d곳 %.0f㎡ / 길로 %d곳 %.0f㎡ → %.0f㎡' % (k, *log[k], G[k].area))
 for r in rows:
-    if r['종류'] == '정원' and r['번호'] in a.gardens: r['좌표'] = ' / '.join(ll(*p) for p in list(G[r['번호']].exterior.coords)[:-1])
+    if r['종류'] == '정원' and r['번호'] in a.gardens: r['좌표'] = ' // '.join(' / '.join(ll(*p) for p in list(q.exterior.coords)[:-1]) for q in plist(G[r['번호']]))
 w = csv.DictWriter(open(CP, 'w', encoding='utf-8-sig', newline=''), F, lineterminator='\n'); w.writeheader(); w.writerows(rows)
 for s in L['segments']:
     if s['id'] in changed_p:
