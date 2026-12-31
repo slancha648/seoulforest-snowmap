@@ -38,6 +38,24 @@
 #fArea{width:100%;min-height:90px}
 .fme{width:16px;height:16px;border-radius:50%;background:#1c7ed6;border:3px solid #fff;box-shadow:0 0 0 2px #1c7ed6}
 .fpt{background:#fff;border:2px solid #e8590c;border-radius:10px;padding:1px 6px;font:600 12px/1.3 sans-serif;color:#212529;white-space:nowrap}
+#isSec .frow b{font-size:16px}
+#isList{list-style:none;margin:2px 0;padding:0;max-height:150px;overflow:auto}
+#isList li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #e9ecef;font-size:14px}
+#isList li span{flex:1}
+#isList li small,#isHist small{color:#666}
+#isHist table{width:100%;border-collapse:collapse;font-size:13px}#isHist td,#isHist th{border-bottom:1px solid #e9ecef;padding:3px 4px;text-align:left;vertical-align:top}
+.ispin{background:#c92a2a;color:#fff;border:2px solid #fff;border-radius:14px;padding:3px 8px;font:700 13px/1.2 sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.45);white-space:nowrap;cursor:pointer;min-height:30px}
+.ispin.new{background:#1864ab}
+#isBox,#isCard{position:absolute;left:8px;right:8px;bottom:80px;z-index:24;max-height:70%;overflow:auto;background:#fff;color:#212529;border-radius:12px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35);font-size:15px}
+#isBox[hidden],#isCard[hidden],#isCross[hidden]{display:none}
+#isBox img,#isCard img{display:block;max-width:100%;max-height:220px;margin:4px auto;border-radius:8px}
+#isBox textarea,#isCard input{width:100%;box-sizing:border-box;font-size:15px;border:1px solid #adb5bd;border-radius:8px;padding:8px;min-height:44px}
+#isBox textarea{min-height:70px}
+#isBox button,#isCard button{min-height:42px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 12px}
+#isBox button.primary,#isCard button.primary,#isSec button.primary{background:#c92a2a;color:#fff;border-color:#c92a2a}
+#isCross{position:absolute;left:50%;top:50%;z-index:23;width:36px;height:36px;margin:-18px 0 0 -18px;pointer-events:none;border:2px solid #1864ab;border-radius:50%;box-shadow:0 0 0 2px #fff}
+#isCross:before,#isCross:after{content:"";position:absolute;background:#1864ab}#isCross:before{left:16px;top:-10px;width:2px;height:54px}#isCross:after{top:16px;left:-10px;height:2px;width:54px}
+.iswarn{color:#c92a2a;font-size:13px;margin:2px 0}
 .fdot{width:10px;height:10px;border-radius:50%;background:#e8590c;border:2px solid #fff}
 .keybox{padding:16px;display:none}.keybox.on{display:block}
 .ov{background:var(--bg);color:var(--ink);border:2px solid #111;border-radius:6px;padding:2px 7px;font:600 13px "Noto Sans KR",sans-serif;white-space:nowrap}
@@ -167,12 +185,40 @@ body.drawing .glab{pointer-events:none}
     <div class="mapbox">
      <div class="mwrap">
       <div id="kmap"></div>
-      <button type="button" id="fBtn" aria-pressed="false" title="현장에서 내 위치를 보며 걸은 길·구조물을 기록해요">📍 현장</button>
+      <button type="button" id="fBtn" aria-pressed="false" title="현장 문제 사진 올리기, 내 위치 보며 걸은 길·구조물 기록">📍 현장</button>
       <div id="fpad" hidden></div>
       <div id="fmini" hidden><span id="fMiniInfo">지도를 눌러 점을 찍으세요 (끌면 지도 이동)</span><button type="button" id="fMUndo">↶</button><button type="button" id="fMSave" class="primary">저장</button><button type="button" id="fMEnd">찍기 끝</button></div>
+      <div id="isCross" hidden></div>
+      <div id="isBox" hidden>
+       <div class="frow"><b>📷 현장 문제 올리기</b></div>
+       <img id="isPrev" alt="찍은 사진" hidden>
+       <p class="iswarn">사람 얼굴·차 번호판·개인정보가 나오지 않게 찍어 주세요.</p>
+       <textarea id="isText" maxlength="500" placeholder="무엇이 문제인지, 무엇을 해야 하는지 적어 주세요 (예: 벤치 다리 부러짐, 교체 필요)"></textarea>
+       <p id="isLoc" class="fnote">위치 찾는 중…</p>
+       <div class="frow"><button type="button" id="isMove">위치 고치기(십자 보기)</button><button type="button" id="isCenter">십자 자리로 정하기</button></div>
+       <div class="frow"><button type="button" id="isSend" class="primary">올리기</button><button type="button" id="isCancel">취소</button></div></div>
+      <div id="isCard" hidden>
+       <div class="frow"><b id="isCTitle">현장 문제</b><button type="button" id="isCClose" aria-label="닫기" style="margin-left:auto">✕</button></div>
+       <img id="isCImg" alt="현장 사진" hidden>
+       <p id="isCText" style="margin:4px 0;font-weight:600"></p>
+       <p id="isCMeta" class="fnote"></p><p id="isCRes" class="fnote"></p>
+       <input id="isCMemo" type="text" maxlength="300" placeholder="해결 메모 (안 써도 돼요)" aria-label="해결 메모">
+       <div class="frow"><button type="button" id="isCDone" class="primary">✅ 해결했어요</button></div></div>
       <div id="fbox" hidden>
        <div class="frow"><b>📍 현장 기록</b><span id="fGps" class="fnote">위치 꺼짐</span><button type="button" id="fClose" aria-label="닫기">✕</button></div>
        <div class="frow"><button type="button" id="fLoc">내 위치 켜기</button><label class="fchk"><input type="checkbox" id="fFollow" checked> 내 위치 따라가기</label></div>
+       <div class="fsec" id="isSec"><p class="fh">📷 현장 문제 <span class="fnote">남은 것 <span id="isCnt">0</span>건 · 같이 일하는 분 모두 봐요</span></p>
+        <div id="isSetup" hidden>
+         <p class="fnote">처음 한 번만: 구글 시트 웹 앱 주소를 붙여 넣거나, 받은 공유 링크로 열어 주세요.</p>
+         <div class="frow"><input id="isUrl" type="text" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" aria-label="공유 주소"><button type="button" id="isUrlSave" class="primary">공유 주소 넣기</button></div>
+         <div class="frow"><button type="button" id="isDemo">시험 모드로 써 보기</button></div></div>
+        <div id="isMain" hidden>
+         <p id="isDemoNote" class="iswarn" hidden>시험 모드: 이 기기에만 저장돼요. 다른 분은 못 봐요.</p>
+         <div class="frow"><input id="isName" type="text" maxlength="20" placeholder="내 이름" aria-label="내 이름" style="max-width:140px"><button type="button" id="isShot" class="primary">📷 사진 찍어 올리기</button></div>
+         <ul id="isList"></ul>
+         <div class="frow"><button type="button" id="isHistBtn">해결 내역</button><button type="button" id="isRefresh">새로고침</button><button type="button" id="isShare">같이 쓸 링크 복사</button><button type="button" id="isReset">주소 지우기</button></div>
+         <div id="isHist" hidden></div></div>
+        <input id="isFile" type="file" accept="image/*" capture="environment" hidden></div>
        <div class="fsec"><p class="fh">걸은 길</p>
         <div class="frow"><button type="button" id="fTrk" class="primary">기록 시작</button><span id="fTrkInfo" class="fnote"></span></div></div>
        <div class="fsec"><p class="fh">구조물 추가</p>
@@ -370,5 +416,6 @@ body.drawing .glab{pointer-events:none}
 <script>document.write('<script src="key.js?t='+Date.now()+'"><\/script>')</script>
 <script>document.write('<script src="app.js?t='+Date.now()+'"><\/script>')</script>
 <script>document.write('<script src="field.js?t='+Date.now()+'"><\/script>')</script>
+<script>document.write('<script src="issue.js?t='+Date.now()+'"><\/script>')</script>
 </body>
 </html>
