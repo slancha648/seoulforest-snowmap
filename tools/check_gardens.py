@@ -60,7 +60,7 @@ for no in want:
     for o, (on, og) in G.items():
         if o == no or g.distance(og) > 6 or g.intersection(og).area > 1: continue
         # 두 정원을 3m로 닫았을 때 새로 메워지는 곳 = 틈. (예전 방식은 경계를 딱 맞댄 정원도 양끝 모서리를 틈으로 잘못 셈)
-        gap = g.union(og).buffer(3, join_style=2).buffer(-3, join_style=2).difference(g).difference(og)
+        u = g.union(og); gap = u.buffer(3, join_style=2).buffer(-3, join_style=2).difference(u)  # 합친 것을 한 번에 뺌(차례로 빼면 거의 맞닿은 변에서 계산이 틀어짐)
         if gap.area > 3 and gap.intersection(PATH).area < 0.5 * gap.area:
             msgs.append('%s번 %s와 사이 틈 %.0f㎡에 길 없음(틈이 길인지 확인)' % (o, on, gap.area))
     near = PATH.intersection(g.buffer(4))
