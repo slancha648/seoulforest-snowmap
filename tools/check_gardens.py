@@ -33,8 +33,7 @@ want = args or list(G)
 bad = 0
 for no in want:
     nm, g = G[no]; msgs = []
-    a = g.intersection(PATH).area
-    if no in B: a -= B[no].intersection(PATH).area
+    a = g.intersection(PATH).difference(B[no]).area if no in B else g.intersection(PATH).area  # 예전 모양 밖으로 새로 넘어간 넓이만(넓이 빼기는 다른 곳 침범을 가림)
     if a > 1: msgs.append('산책로 침범 %.1f㎡%s' % (a, ' (늘어남)' if no in B else ''))
     for o, (on, og) in G.items():
         if o != no:
