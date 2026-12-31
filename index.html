@@ -282,17 +282,17 @@ body.drawing .glab{pointer-events:none}
    <button type="button" id="draftCopy">공유용 내용 복사</button>
    <button type="button" id="draftDrop">저장소 것으로 되돌리기</button>
   </div>
-     <div class="legend">
+     <div class="legend" hidden>
       <span><i class="sw" style="background:var(--p1)"></i>1순위</span>
       <span><i class="sw" style="background:var(--p2)"></i>2순위</span>
       <span><i class="sw" style="background:var(--p3)"></i>3순위</span>
       <span class="note">선은 길, 면은 구역</span>
      </div>
     <div class="filt" id="filt">
-     <button type="button" id="f0" data-p="0" aria-pressed="true">전체</button>
-     <button type="button" id="f1" data-p="1" aria-pressed="false">1순위</button>
-     <button type="button" id="f2" data-p="2" aria-pressed="false">2순위</button>
-     <button type="button" id="f3" data-p="3" aria-pressed="false">3순위</button>
+     <button type="button" id="f0" data-p="0" aria-pressed="true" hidden>전체</button>
+     <button type="button" id="f1" data-p="1" aria-pressed="false" hidden>1순위</button>
+     <button type="button" id="f2" data-p="2" aria-pressed="false" hidden>2순위</button>
+     <button type="button" id="f3" data-p="3" aria-pressed="false" hidden>3순위</button>
      <button type="button" id="editBtn" class="edit" aria-pressed="false">지도 편집</button>
     </div>
     <div id="editor" class="editor" hidden>
@@ -307,10 +307,10 @@ body.drawing .glab{pointer-events:none}
       <div class="grid2">
        <label for="fName">이름<input id="fName" type="text"></label>
        <label for="fKind">종류<select id="fKind"><option>길</option><option>구역</option><option>정원</option></select></label>
-       <label for="fPri">순위<select id="fPri"><option value="1">1순위</option><option value="2">2순위</option><option value="3">3순위</option></select></label>
-       <label for="fTeam">조<select id="fTeam"></select></label>
+       <label for="fPri" hidden>순위<select id="fPri"><option value="1">1순위</option><option value="2">2순위</option><option value="3">3순위</option></select></label>
+       <label for="fTeam" hidden>조<select id="fTeam"></select></label>
        <label for="fNo">번호<input id="fNo" type="number" inputmode="numeric" min="1"></label>
-       <label for="fEq">장비<input id="fEq" type="text"></label>
+       <label for="fEq" hidden>장비<input id="fEq" type="text"></label>
       </div>
       <label for="fMemo">설명<input id="fMemo" type="text"></label>
       <p class="measure" id="fMeasure"></p>
@@ -356,7 +356,8 @@ body.drawing .glab{pointer-events:none}
  </div>
 </section>
 
-<details class="band advsec"><summary class="wrap">작업 계획 표·고치는 방법 (고급)</summary>
+<!-- 예전 제설 작업 표(조·순위·장비). 데이터는 남겨 두고 화면에서는 숨겨요 -->
+<details class="band advsec" hidden><summary class="wrap">예전 제설 작업 표</summary>
 <section class="band" id="sum-sec">
  <div class="wrap">
   <h2>조별·순위별 합계</h2>
@@ -393,23 +394,31 @@ body.drawing .glab{pointer-events:none}
 
 </details>
 
-<section class="band" id="rules">
+<section class="band" id="about">
  <div class="wrap">
-  <h2>눈 치울 때 지킬 점</h2>
+  <h2>이 지도로 할 수 있는 것</h2>
   <ul class="rules">
-   <li><b>계단·경사로·보행가교 진입부</b>는 같은 순위 안에서도 가장 먼저 밉니다. 넘어지는 사고가 주로 나는 곳입니다.</li>
-   <li><b>제설제(염화칼슘 등)</b>는 길 가운데에만 뿌리고, 나무 밑동·잔디·화단 쪽으로 밀어 놓은 눈에는 섞지 않습니다. 염분이 식물에 피해를 줍니다.</li>
-   <li><b>목재 데크</b>(습지생태원, 보행가교 등)는 삽 날로 긁지 말고 넉가래·빗자루로 밀어 냅니다. 얼면 미끄럼 방지 조치나 출입 통제를 관리자와 정합니다.</li>
-   <li><b>치운 눈</b>은 배수구·맨홀·소화전·안내판 앞을 막지 않게 쌓습니다.</li>
-   <li><b>보행가교·사슴방사장 주변</b>처럼 길이가 긴 구간은 혼자 보내지 말고 2인 이상으로 움직입니다.</li>
-   <li>서울숲 자체 제설 계획이나 구청 지침이 따로 있으면 그 기준이 이 지도보다 먼저입니다.</li>
+   <li><b>정원과 관리 구분</b>: 정원 74곳의 자리·면적과 작가·참여·동행·매력정원 구분을 색으로 봅니다. 정원을 누르면 정보가 나와요.</li>
+   <li><b>산책로·데크·다리</b>: '산책로' 칸을 켜면 길, 데크(갈색), 다리가 보여요.</li>
+   <li><b>현장 문제 공유</b>: 📍 현장에서 사진을 찍어 올리면 그 자리에 표시되고, 같이 일하는 사람이 모두 봅니다. 해결을 누르면 지도에서 사라지고 누가 언제 해결했는지 내역이 남아요.</li>
+  </ul>
+  <h2>쓰는 법</h2>
+  <ul class="rules">
+   <li><b>🔓 잠금</b>: 켜면 지도 이동·확대만 되고 정원이 눌리지 않아요. 현장에서 볼 때 편해요.</li>
+   <li><b>📍 현장</b>: 내 위치를 보며 문제 사진을 올리거나, 걸은 길·구조물을 기록해요.</li>
+   <li><b>코멘트</b>: 정원이나 길을 눌러 고칠 점을 적고 '코멘트·정원 정보 모아서 복사'로 한 번에 보내 주세요. 반영되면 저절로 지워져요.</li>
+  </ul>
+  <h2>위치 정확도</h2>
+  <ul class="rules">
+   <li>정원·길 경계는 항공사진과 카카오 지도에 맞춰 그렸고, 맞춘 곳은 대체로 1m 안팎이에요.</li>
+   <li>관리·현장 업무용 참고 지도예요. 측량·공사 설계 기준으로는 쓰지 말아 주세요.</li>
   </ul>
  </div>
 </section>
 
 <footer class="band" style="padding-top:0">
  <div class="wrap">
-  <p>바탕 지도는 카카오맵입니다. 정원 64곳과 녹지대(은행나무숲)는 서울숲 정원지도(PDF)의 정원 윤곽을 출입구·카카오맵에 등록된 정원·놀이터·운동장·연못 등 기준점 25곳으로 카카오 일반 지도에 맞춰 옮긴 것이에요. 연못·운동장 기준 5m 안팎이에요. 지도 편집에서 정원을 누르고 꼭짓점 옮기기로 바로잡을 수 있어요.</p>
+  <p>바탕 지도는 카카오맵입니다. 서울숲관리사무소 현장 관리용으로 만든 지도이고, 잘못된 곳은 코멘트로 알려 주시면 고쳐요.</p>
  </div>
 </footer>
 

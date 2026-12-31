@@ -7,10 +7,11 @@
    시트 '현장문제'에 한 줄씩 쌓이고, 사진은 드라이브 '서울숲 현장 문제 사진' 폴더에 저장됩니다.
    해결해도 줄은 지우지 않고 상태·해결자·해결 시각만 적으므로 내역이 남습니다. */
 const SHEET = '현장문제';
+const SHEET_ID = '';  // 시트에 묶지 않은 독립 스크립트로 쓸 때만 시트 ID를 적어요(시트 주소 /d/ 와 /edit 사이)
 const HEAD = ['번호', '등록시각', '등록자', '위도', '경도', '정확도m', '위치출처', '내용', '사진ID', '상태', '해결시각', '해결자', '해결메모'];
 
 function setup_() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(SHEET);
   if (!sh) sh = ss.insertSheet(SHEET);
   if (sh.getLastRow() === 0) { sh.appendRow(HEAD); sh.setFrozenRows(1); }
