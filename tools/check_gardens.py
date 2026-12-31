@@ -1,0 +1,55 @@
+"""정원 모양 자동 검사: 정원을 고칠 때마다 돌린다.
+python3 tools/check_gardens.py [--base 깃판] [번호 ...]   (번호를 안 주면 전부)
+--base HEAD 처럼 주면 그 판보다 산책로 침범이 1㎡ 넘게 늘어난 것만 침범으로 알림
+(정원 안 포장 광장처럼 원래부터 겹친 곳은 빼고, 이번 수정으로 생긴 침범만 잡기 위함)
+- 산책로 침범: 정원이 산책로.json 산책로 위로 1㎡ 넘게 올라감
+- 정원끼리 겹침: 다른 정원과 1㎡ 넘게 겹침
+- 뾰족한 꺾임: 안쪽 각이 25도보다 좁은 꼭짓점
+- 홈·꼬리: 1m 폭 아래로 좁게 파이거나 튀어나온 부분이 1㎡ 넘음
+"""
+import csv, json, math, os, sys
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
+sys.path.insert(0, os.path.dirname(__file__))
+import check_paths as Q
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def xy(la, ln): return ((ln - 127.04) * 88200, (la - 37.545) * 111000)
+def geom(r):
+    return unary_union([Polygon([xy(*map(float, p.split())) for p in part.split(' / ')]).buffer(0) for part in r['좌표'].split(' // ')])
+import subprocess, io
+args = sys.argv[1:]; base = None
+if args[:1] == ['--base']: base = args[1]; args = args[2:]
+rows = [r for r in csv.DictReader(open(os.path.join(ROOT, '구간.csv'), encoding='utf-8-sig')) if r['종류'] == '정원']
+B = {}
+if base:
+    txt = subprocess.run(['git', '-C', ROOT, 'show', base + ':구간.csv'], capture_output=True, text=True).stdout.lstrip('\ufeff')
+    B = {r['번호']: geom(r) for r in csv.DictReader(io.StringIO(txt)) if r['종류'] == '정원'}
+G = {r['번호']: (r['이름'], geom(r)) for r in rows}
+L = json.load(open(os.path.join(ROOT, '산책로.json')))
+PATH = unary_union([Q.seg_geom(s) for s in L['segments'] if s['kind'] != '떨어진 포장면']).buffer(0)
+want = args or list(G)
+bad = 0
+for no in want:
+    nm, g = G[no]; msgs = []
+    a = g.intersection(PATH).area
+    if no in B: a -= B[no].intersection(PATH).area
+    if a > 1: msgs.append('산책로 침범 %.1f㎡%s' % (a, ' (늘어남)' if no in B else ''))
+    for o, (on, og) in G.items():
+        if o != no:
+            ov = g.intersection(og).area
+            if ov > 1: msgs.append('%s번 %s와 겹침 %.1f㎡' % (o, on, ov))
+    polys = g.geoms if g.geom_type == 'MultiPolygon' else [g]
+    for p in polys:
+        P = list(p.exterior.coords)[:-1]; n = len(P)
+        if n > 12 and p.area < 400 and p.length**2 / (4 * math.pi * p.area) < 1.3: continue  # 원형은 건너뜀
+        for i in range(n):
+            ax, ay = P[i - 1]; bx, by = P[i]; cx, cy = P[(i + 1) % n]
+            v1 = (ax - bx, ay - by); v2 = (cx - bx, cy - by)
+            l1 = math.hypot(*v1); l2 = math.hypot(*v2)
+            if l1 < 1e-6 or l2 < 1e-6: continue
+            ang = math.degrees(math.acos(max(-1, min(1, (v1[0]*v2[0] + v1[1]*v2[1]) / (l1 * l2)))))
+            if ang < 25: msgs.append('뾰족한 꺾임 %.0f도 (꼭짓점 %d)' % (ang, i + 1))
+    notch = g.buffer(0.5).buffer(-0.5).difference(g).area + g.difference(g.buffer(-0.5).buffer(0.5)).area
+    if notch > 1: msgs.append('홈·꼬리 %.1f㎡' % notch)
+    if msgs: bad += 1; print('%s. %s: %s' % (no, nm, ' / '.join(msgs)))
+print('검사 %d곳, 문제 %d곳' % (len(want), bad))
