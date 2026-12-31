@@ -8,6 +8,7 @@ python3 tools/check_gardens.py [--base 깃판] [번호 ...]   (번호를 안 주
 - 홈·꼬리: 1m 폭 아래로 좁게 파이거나 튀어나온 부분이 1㎡ 넘음
 - 거친 경계: 꼭짓점이 24개 넘거나 1m보다 짧은 변이 3개 이상 (그리기규칙 R5)
 - 길과 사이 자투리: 정원과 산책로 사이 3m 안쪽 빈 곳이 2㎡ 넘음 (R24, 자투리는 기본 정원)
+- 움푹 들어간 홈: 3m 폭 아래로 파인 곳이 3㎡ 넘음 (R26)
 - 틈에 길 없음: 다른 정원과 6m 안쪽으로 붙어 생긴 틈이 산책로로 덮여 있지 않음 (R3, 틈은 대부분 길)
 """
 import csv, json, math, os, sys
@@ -67,8 +68,11 @@ for no in want:
         others = unary_union([og for o, (on, og) in G.items() if o != no and og.distance(g) < 4])
         sl = g.union(near).buffer(3, join_style=2).buffer(-3, join_style=2).difference(g).difference(PATH)
         if not others.is_empty: sl = sl.difference(others)
-        sl = [q for q in (sl.geoms if hasattr(sl, 'geoms') else [sl]) if q.area > 2]
+        sl = [q for q in (sl.geoms if hasattr(sl, 'geoms') else [sl]) if q.area > 2 and q.intersection(g.convex_hull).area >= 0.5 * q.area]  # 모서리 밖 조각은 자투리 아님(fill_slivers와 같은 기준)
         if sl: msgs.append('길과 사이 자투리 %d곳 %.0f㎡(정원에 붙일 곳)' % (len(sl), sum(q.area for q in sl)))
+    dent = g.buffer(1.5, join_style=2).buffer(-1.5, join_style=2).difference(g)  # 3m 폭 아래로 움푹 파인 곳(예전 홈 검사는 1m 폭만 봐서 놓침)
+    dent = [q for q in (dent.geoms if hasattr(dent, 'geoms') else [dent]) if q.area > 3]
+    if dent: msgs.append('움푹 들어간 홈 %d곳 %.0f㎡' % (len(dent), sum(q.area for q in dent)))
     notch = g.buffer(0.5).buffer(-0.5).difference(g).area + g.difference(g.buffer(-0.5).buffer(0.5)).area
     if notch > 1: msgs.append('홈·꼬리 %.1f㎡' % notch)
     if msgs: bad += 1; print('%s. %s: %s' % (no, nm, ' / '.join(msgs)))

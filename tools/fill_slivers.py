@@ -33,7 +33,9 @@ for _ in range(a.passes):
         if not oth.is_empty: sl = sl.difference(oth.buffer(0.05))
         toG, toP = [], []
         for q in (sl.geoms if hasattr(sl, 'geoms') else [sl]):
-            if q.area > 2: (toP if q.intersection(CB).area > 0.25 * q.area else toG).append(q)
+            if q.area <= 2: continue
+            if q.intersection(g.convex_hull).area < 0.5 * q.area: continue  # 정원 모서리 밖으로 길 따라 뻗은 조각은 자투리가 아님(붙이면 혀처럼 튀어나오고 홈이 생김, R26)
+            if True: (toP if q.intersection(CB).area > 0.25 * q.area else toG).append(q)
         if toG:
             u = big(g.union(unary_union([t.buffer(0.1, join_style=2) for t in toG])).difference(P.buffer(0.05, join_style=2)))
             if not oth.is_empty: u = big(u.difference(oth))
