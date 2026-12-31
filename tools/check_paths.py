@@ -13,6 +13,7 @@
   9. 구조물 덮임: 레이어가 파고라·화장실 같은 흰 구조물(글자 아님)이나 도로를 4㎡ 넘게 덮은 곳
  10. 사진 끝 잘림: 구간이 캡처 범위 끝에 닿아 잘린 곳(그 너머는 찍지 않아 모름)
  11. 잔디 띠 건넘: 바탕 지도에서 잔디로 떨어진 두 산책로 덩어리를 레이어가 하나로 이어 붙인 곳
+ (다리 B번호는 바탕 지도 회갈색 띠에서 따로 뗀 구간. 다리 밑으로 갈린 구간은 '조각남'으로 안 셈)
  12. 떨어진 포장면: 산책로와 잔디로 떨어져 산책로에서 뺀 포장면(무대 뒤 공간 등) — 맞게 뺐는지 확인용
 결과: 검사결과 JSON(지도에 빨간 표시로 올림) + 터미널 요약. 같은 입력이면 결과도 같다.
 
@@ -62,6 +63,8 @@ def main():
     base = a.captures.rsplit("/", 1)[0] + "/" if "/" in a.captures else ""
     rgb, known, geo = E.mosaic(cap, base); R = geo[2]
     raw_path, lawn, occ = E.classify(rgb, known, R)
+    for da in E.CFG["drop_areas"]:   # 현장에서 없어진 길은 잔디로
+        dm = E.poly_mask(da["poly"], known.shape, geo); lawn = lawn | (raw_path & dm); raw_path = raw_path & ~dm; occ = occ & ~dm
     L = json.load(open(a.layer, encoding="utf-8"))
     allsegs = L["segments"]; segs = [s for s in allsegs if s["kind"] != "떨어진 포장면"]; G = {s["id"]: seg_geom(s) for s in segs}
     shape = known.shape
@@ -113,6 +116,9 @@ def main():
             else: why = "끝이 지도 글자·아이콘에 닿음"
             issues.append({"type": "끊김", "ids": [sid], "label": to_ll_px(y, x, geo), "msg": "%s 끝: %s" % (sid, why)})
 
+    brs = [G[s["id"]] for s in segs if s["kind"] == "다리"]
+    from shapely.ops import unary_union
+    BRG = unary_union(brs) if brs else None
     # 2~3, 5. 구간별
     for s in segs:
         g = G[s["id"]]
@@ -128,7 +134,8 @@ def main():
             share = (kn & lawn).sum() / kn.sum()
             if share > LIM["lawn_share"]:
                 issues.append({"type": "잔디 침범", "ids": [s["id"]], "label": s["label"], "msg": "%s 면적의 %d%%가 잔디 위" % (s["id"], round(share * 100))})
-        nparts = len(g.geoms) if g.geom_type == "MultiPolygon" else 1
+        gj = g.union(BRG.intersection(g.buffer(3))).buffer(0.05) if BRG is not None else g   # 다리 밑으로 갈린 건 한 조각으로 봄
+        nparts = len(gj.geoms) if gj.geom_type == "MultiPolygon" else 1
         if nparts > 1:
             issues.append({"type": "조각남", "ids": [s["id"]], "label": s["label"], "msg": "%s가 %d조각" % (s["id"], nparts)})
 

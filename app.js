@@ -1,4 +1,4 @@
-/* 서울숲 제설 지도 — 데이터는 구간.csv, 지점.csv, 조.csv 에서 읽습니다. */
+/* 서울숲 정원지도 — 데이터는 구간.csv, 지점.csv, 조.csv 에서 읽습니다. */
 (function(){
 'use strict';
 const HEX={1:'#e8251a',2:'#1240e0',3:'#2f8a4c'};
@@ -27,6 +27,9 @@ async function load(name){const r=await fetch(encodeURIComponent(name)+'?t='+Dat
 
 let paths=[],qa=null;
 let shapes=[],points=[],teams=[],orig='',cur=0,map=null,editing=false;
+let LOCK=localStorage.getItem('sfLock')==='1';   // 잠금: 지도 이동·확대만, 정원·구간은 안 눌림
+function setLock(v){LOCK=v;try{localStorage.setItem('sfLock',v?'1':'0')}catch(e){}const b=$('lockBtn');if(b){b.setAttribute('aria-pressed',v);b.textContent=v?'🔒 잠김':'🔓 잠금';b.title=v?'눌러서 풀면 정원·구간을 누를 수 있어요':'켜면 지도 이동·확대만 되고 정원·구간이 눌리지 않아요'}
+  if(v){if(typeof penOff==='function')penOff();if(typeof csel!=='undefined'&&csel&&typeof closeC==='function'){keepCur();closeC()}if(editing&&$('editBtn'))$('editBtn').click()}}
 let objs=[],sel=null,draw=null,handles=[];
 
 function fromRows(rows){return rows.map((r,i)=>({id:'s'+i+'_'+Math.random().toString(36).slice(2,7),no:+r['번호']||i+1,kind:['구역','정원'].includes(r['종류'])?r['종류']:'길',pri:[1,2,3].includes(+r['순위'])?+r['순위']:3,name:r['이름']||'',team:r['조']||'',memo:r['설명']||'',eq:r['장비']||'',path:parsePath(r['좌표']),parts:String(r['좌표']||'').includes('//')?String(r['좌표']).split('//').map(parsePath).filter(a=>a.length>=3):null,url:r['카카오맵링크']||''})).filter(s=>s.path.length>=(s.kind==='길'?2:3))}
@@ -75,16 +78,16 @@ function drawMap(){
   if(!map)return;const k=kakao.maps,LL=p=>new k.LatLng(p[0],p[1]);
   objs.forEach(o=>o.setMap(null));objs=[];
   if($('wOn')&&$('wOn').checked)for(const s of paths){
-    const on=csel===s,c=s.sep?'#868e96':s.wide?'#0b7285':'#0c8599';
+    const on=csel===s,c=s.sep?'#868e96':s.br?'#5f3dc4':s.wide?'#0b7285':'#0c8599';
     const o=new k.Polygon({path:s.rings.map(r=>r.map(LL)),strokeWeight:on?3:(s.sep?2:1),strokeColor:on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide||s.sep?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.sep?.08:s.wide?.12:.32),zIndex:0});
-    o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
-    if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(draw)return;openC(s)});
+    o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
+    if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.no+(s.br?' '+s.name:'')+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;openC(s)});
       const lo=new k.CustomOverlay({position:LL(s.label),content:d,xAnchor:.5,yAnchor:.5,zIndex:2});lo.setMap(map);objs.push(lo)}
   }
   if(qa&&$('qOn')&&$('qOn').checked&&$('wOn')&&$('wOn').checked)for(const q of qa.issues){
     const o=new k.Circle({center:LL(q.label),radius:5,strokeWeight:2,strokeColor:'#e03131',strokeOpacity:1,fillColor:'#e03131',fillOpacity:.15,zIndex:3});o.setMap(map);objs.push(o);
     if(map.getLevel()<=3){const d=document.createElement('div');d.className='qlab';d.textContent=q.no+' '+q.type;d.title=q.msg;
-      d.addEventListener('click',ev=>{ev.stopPropagation();d.classList.toggle('open');d.textContent=d.classList.contains('open')?q.no+' '+q.msg:q.no+' '+q.type});
+      d.addEventListener('click',ev=>{ev.stopPropagation();if(LOCK)return;d.classList.toggle('open');d.textContent=d.classList.contains('open')?q.no+' '+q.msg:q.no+' '+q.type});
       const lo=new k.CustomOverlay({position:LL(q.label),content:d,xAnchor:.5,yAnchor:1.6,zIndex:4});lo.setMap(map);objs.push(lo)}
   }
   for(const s of shapes){
@@ -95,15 +98,15 @@ function drawMap(){
     if(gd)o=new k.Polygon({path,strokeWeight:on?4:2,strokeColor:c,strokeOpacity:1,fillColor:c,fillOpacity:OUTL?0:(on?.65:.5)});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
     else o=new k.Polygon({path,strokeWeight:on?4:3,strokeColor:c,strokeOpacity:.9,strokeStyle:on?'solid':'dash',fillColor:c,fillOpacity:on?.3:.15});
-    o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(draw){if(e&&e.latLng)addPt(e.latLng);return}editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
+    o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
     let la=0,lo=0;
     if(s.kind==='길'){const m=s.path.length>2?s.path[Math.floor(s.path.length/2)]:[(s.path[0][0]+s.path[1][0])/2,(s.path[0][1]+s.path[1][1])/2];la=m[0];lo=m[1]}
     else{s.path.forEach(p=>{la+=p[0];lo+=p[1]});la/=s.path.length;lo/=s.path.length}
     if(gd&&cmt[ckey(s)]&&s!==csel){const cd=document.createElement('div');cd.className='cbadge';cd.textContent='💬';const co=new k.CustomOverlay({position:new k.LatLng(la,lo),content:cd,xAnchor:.5,yAnchor:1.4,zIndex:4});co.setMap(map);objs.push(co)}
-    if(gd){if(map.getLevel()>2&&!on)continue;const g=document.createElement('div');g.className='glab';g.textContent=s.name;g.addEventListener('click',()=>{if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
+    if(gd){if(map.getLevel()>2&&!on)continue;const g=document.createElement('div');g.className='glab';g.textContent=s.name;g.addEventListener('click',()=>{if(LOCK)return;if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
       const gl=new k.CustomOverlay({position:new k.LatLng(la,lo),content:g,xAnchor:.5,yAnchor:.5,zIndex:3});gl.setMap(map);objs.push(gl);continue}
     const d=document.createElement('div');d.className='badge';d.style.background=c;d.textContent=s.no;
-    d.addEventListener('click',()=>{if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
+    d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
     const b=new k.CustomOverlay({position:new k.LatLng(la,lo),content:d,xAnchor:.5,yAnchor:.5,zIndex:3});b.setMap(map);objs.push(b);
   }
   if($('pOn')&&$('pOn').checked)for(const p of points){
@@ -167,7 +170,7 @@ $('draftCopy').addEventListener('click',()=>{if(!editing)$('editBtn').click();co
 $('draftDrop').addEventListener('click',()=>{if($('draftDrop').dataset.ok!=='1'){$('draftDrop').dataset.ok='1';$('draftDrop').textContent='한 번 더 누르면 버려요';return}
   try{localStorage.removeItem(DRAFT)}catch(e){}shapes=fromRows(parseCSV(orig));sel=null;$('form').hidden=true;clearHandles();$('draftDrop').dataset.ok='';$('draftDrop').textContent='저장소 것으로 되돌리기';changed()});
 
-$('editBtn').addEventListener('click',()=>{editing=!editing;$('editBtn').setAttribute('aria-pressed',editing);$('editor').hidden=!editing;
+$('editBtn').addEventListener('click',()=>{if(LOCK&&!editing){setLock(false)}editing=!editing;$('editBtn').setAttribute('aria-pressed',editing);$('editor').hidden=!editing;
   if(!editing){endDraw(false);select(null)}else if(!map)$('hint').textContent='지도가 열려야 그릴 수 있어요. 키를 먼저 확인해 주세요.'});
 $('filt').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;cur=+b.dataset.p;document.querySelectorAll('#filt button[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawMap()});
 
@@ -184,7 +187,7 @@ try{cmt=JSON.parse(localStorage.getItem(CKEY)||'null')||null}catch(e){cmt=null}
 if(!cmt){cmt={};try{const o=JSON.parse(localStorage.getItem('seoulforest-garden-comments-v1')||'{}')||{};for(const k in o)if(o[k])cmt[k]={t:String(o[k]),sk:[]}}catch(e){}}
 for(const k in cmt){const v=cmt[k];if(typeof v==='string')cmt[k]={t:v,sk:[]};else if(!v||(!v.t&&!(v.sk&&v.sk.length)&&!(v.o&&Object.keys(v.o).length)))delete cmt[k];else{v.t=v.t||'';v.sk=Array.isArray(v.sk)?v.sk:[]}}
 /* 반영 끝난 정원: 이 시각 전에 남긴 코멘트·그림은 열 때 자동으로 지움 */
-const APPLIED={1:'2026-12-30T10:44:00Z',2:'2026-12-30T11:41:00Z',5:'2026-12-30T04:19:00Z',6:'2026-12-30T10:57:00Z',7:'2026-12-30T04:19:00Z',8:'2026-12-30T11:41:00Z',9:'2026-12-30T11:41:00Z',10:'2026-12-30T11:41:00Z',11:'2026-12-30T11:41:00Z',12:'2026-12-30T10:44:00Z',13:'2026-12-30T04:19:00Z',14:'2026-12-30T11:50:00Z',15:'2026-12-30T10:57:00Z',16:'2026-12-30T10:57:00Z',17:'2026-12-30T10:57:00Z',18:'2026-12-30T10:44:00Z',19:'2026-12-31T00:45:00Z',20:'2026-12-31T00:45:00Z',21:'2026-12-30T11:58:00Z',22:'2026-12-30T10:44:00Z',23:'2026-12-30T11:50:00Z',24:'2026-12-30T11:50:00Z',25:'2026-12-31T00:45:00Z',26:'2026-12-31T00:45:00Z',27:'2026-12-31T00:45:00Z',28:'2026-12-31T00:45:00Z',29:'2026-12-30T11:15:00Z',30:'2026-12-30T11:41:00Z',31:'2026-12-30T10:57:00Z',32:'2026-12-30T10:44:00Z',33:'2026-12-30T10:44:00Z',34:'2026-12-30T11:15:00Z',35:'2026-12-30T11:58:00Z',36:'2026-12-30T11:58:00Z',37:'2026-12-30T10:44:00Z',38:'2026-12-30T11:58:00Z',39:'2026-12-30T02:04:00Z',40:'2026-12-30T11:58:00Z',42:'2026-12-30T11:58:00Z',43:'2026-12-30T04:19:00Z',44:'2026-12-30T11:58:00Z',45:'2026-12-30T04:19:00Z',46:'2026-12-30T02:04:00Z',47:'2026-12-30T02:04:00Z',48:'2026-12-30T11:15:00Z',49:'2026-12-30T10:28:00Z',50:'2026-12-30T02:04:00Z',51:'2026-12-30T10:57:00Z',52:'2026-12-30T10:28:00Z',53:'2026-12-30T10:57:00Z',54:'2026-12-30T10:44:00Z',55:'2026-12-30T10:57:00Z',56:'2026-12-30T10:44:00Z',58:'2026-12-30T10:28:00Z',59:'2026-12-30T02:04:00Z',60:'2026-12-30T11:50:00Z',61:'2026-12-30T11:50:00Z',63:'2026-12-30T10:57:00Z',64:'2026-12-30T11:50:00Z',65:'2026-12-30T10:57:00Z',66:'2026-12-30T11:50:00Z',67:'2026-12-30T11:50:00Z'};
+const APPLIED={1:'2026-12-30T10:44:00Z',2:'2026-12-30T11:41:00Z',5:'2026-12-30T04:19:00Z',6:'2026-12-30T10:57:00Z',7:'2026-12-30T04:19:00Z',8:'2026-12-30T11:41:00Z',9:'2026-12-30T11:41:00Z',10:'2026-12-30T11:41:00Z',11:'2026-12-30T11:41:00Z',12:'2026-12-30T10:44:00Z',13:'2026-12-30T04:19:00Z',14:'2026-12-30T11:50:00Z',15:'2026-12-30T10:57:00Z',16:'2026-12-30T10:57:00Z',17:'2026-12-30T10:57:00Z',18:'2026-12-30T10:44:00Z',19:'2026-12-31T00:45:00Z',20:'2026-12-31T00:45:00Z',21:'2026-12-30T11:58:00Z',22:'2026-12-30T10:44:00Z',23:'2026-12-30T11:50:00Z',24:'2026-12-30T11:50:00Z',25:'2026-12-31T00:45:00Z',26:'2026-12-31T00:45:00Z',27:'2026-12-31T00:45:00Z',28:'2026-12-31T00:45:00Z',29:'2026-12-30T11:15:00Z',30:'2026-12-30T11:41:00Z',31:'2026-12-30T10:57:00Z',32:'2026-12-30T10:44:00Z',33:'2026-12-30T10:44:00Z',34:'2026-12-30T11:15:00Z',35:'2026-12-30T11:58:00Z',36:'2026-12-31T01:10:00Z',37:'2026-12-30T10:44:00Z',38:'2026-12-30T11:58:00Z',39:'2026-12-30T02:04:00Z',40:'2026-12-31T01:10:00Z',42:'2026-12-30T11:58:00Z',43:'2026-12-30T04:19:00Z',44:'2026-12-30T11:58:00Z',45:'2026-12-30T04:19:00Z',46:'2026-12-30T02:04:00Z',47:'2026-12-30T02:04:00Z',48:'2026-12-30T11:15:00Z',49:'2026-12-30T10:28:00Z',50:'2026-12-30T02:04:00Z',51:'2026-12-30T10:57:00Z',52:'2026-12-30T10:28:00Z',53:'2026-12-30T10:57:00Z',54:'2026-12-30T10:44:00Z',55:'2026-12-30T10:57:00Z',56:'2026-12-30T10:44:00Z',58:'2026-12-30T10:28:00Z',59:'2026-12-30T02:04:00Z',60:'2026-12-30T11:50:00Z',61:'2026-12-30T11:50:00Z',63:'2026-12-30T10:57:00Z',64:'2026-12-30T11:50:00Z',65:'2026-12-30T10:57:00Z',66:'2026-12-30T11:50:00Z',67:'2026-12-30T11:50:00Z'};
 let cGone=0;for(const k in cmt){const a=APPLIED[parseInt(k)];if(a&&(cmt[k].at||0)<Date.parse(a)){delete cmt[k];cGone++}}
 if(cGone)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}
 const ckey=s=>s.no+'|'+s.name;let csel=null,csk=[],live=null,stroke=null;
@@ -215,7 +218,7 @@ $('cClose').addEventListener('click',()=>{keepCur();closeC()});
 /* 펜: 지도 위에 손으로 그리기 */
 function penOn(){if(!map||!csel)return;$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='✏️ 그리기 끝';$('cUndo').hidden=false;map.setDraggable(false)}
 function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='✏️ 그려서 보여주기';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
-$('cPen').addEventListener('click',()=>{$('pen').hidden?penOn():penOff()});
+$('cPen').addEventListener('click',()=>{if(LOCK)return;$('pen').hidden?penOn():penOff()});
 $('cUndo').addEventListener('click',()=>{if(csk.length){csk.pop();drawMap()}});
 let lastTap=null;
 function ptLL(e){const r=$('kmap').getBoundingClientRect();const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX-r.left,e.clientY-r.top));return [q.getLat(),q.getLng()]}
@@ -260,7 +263,7 @@ function boot(key){
     map=new kakao.maps.Map($('kmap'),{center:new kakao.maps.LatLng(cq.length==2&&cq.every(isFinite)?cq[0]:37.5450,cq.length==2&&cq.every(isFinite)?cq[1]:127.0390),level:lq>0?lq:3});
     if(!CLEAN){map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT)}
-    kakao.maps.event.addListener(map,'click',e=>{if(draw)addPt(e.latLng)});
+    kakao.maps.event.addListener(map,'click',e=>{if(LOCK)return;if(draw)addPt(e.latLng)});
     kakao.maps.event.addListener(map,'zoom_changed',()=>{if(!draw)drawMap()});drawMap();renderLists();
   });
   sc.onerror=()=>{$('keybox').classList.add('on');$('keymsg').textContent='지도를 불러오지 못했어요. 키, 등록한 도메인, 카카오맵 사용 설정(ON)을 확인하세요.'};
@@ -277,7 +280,7 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
     else{try{localStorage.removeItem(DRAFT)}catch(e){};shapes=fromRows(parseCSV(orig))}
   }catch(e){$('list').textContent='자료 파일을 읽지 못했어요: '+e.message}
   try{const pj=await fetch(encodeURIComponent('산책로.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());
-    paths=pj.segments.map(p=>{const w=p.kind==='넓은 면',sp=p.kind==='떨어진 포장면',nm=sp?'떨어진 포장면(산책로 아님)':w?(p.surface==='무대'?'넓은 면(무대)':'넓은 면(광장·운동장)'):'산책로';return {id:'path_'+p.id,no:p.id,name:nm,kind:'산책로',wide:w,sep:sp,memo:nm+' · '+(w||sp?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
+    paths=pj.segments.map(p=>{const w=p.kind==='넓은 면',sp=p.kind==='떨어진 포장면',br=p.kind==='다리',nm=br?(p.name||'다리'):sp?'떨어진 포장면(산책로 아님)':w?(p.surface==='무대'?'넓은 면(무대)':'넓은 면(광장·운동장)'):'산책로';return {id:'path_'+p.id,no:p.id,name:nm,kind:'산책로',wide:w,sep:sp,br:br,memo:nm+' · '+(w||sp||br?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
   try{qa=await fetch(encodeURIComponent('산책로_검사.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if($('qCnt'))$('qCnt').textContent=qa.issues.length}catch(e){qa=null}
   renderLists();
   let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
@@ -286,3 +289,5 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
 })();
 
 if(cGone&&$('cMsg'))$('cMsg').textContent='반영이 끝난 정원 '+cGone+'곳의 코멘트·그림은 지웠어요.';
+
+if($('lockBtn')){$('lockBtn').addEventListener('click',()=>setLock(!LOCK));setLock(LOCK)}
