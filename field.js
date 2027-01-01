@@ -87,7 +87,7 @@ let pd=null;
 function padLL(e){const map=SF().map,c=SF().cpt(e);const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(c.x,c.y));return [q.getLat(),q.getLng()]}
 pad.addEventListener('pointerdown',e=>{e.preventDefault();try{pad.setPointerCapture(e.pointerId)}catch(_){}pd={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false}});
 pad.addEventListener('pointermove',e=>{if(!pd)return;const dx=e.clientX-pd.x,dy=e.clientY-pd.y;if(!pd.moved&&Math.hypot(e.clientX-pd.x0,e.clientY-pd.y0)<8)return;pd.moved=true;follow=false;
-  if(dragMove&&dpts.length){const a=padLL({clientX:pd.x,clientY:pd.y}),b=padLL(e);dpts=dpts.map(p=>[R6(p[0]+b[0]-a[0]),R6(p[1]+b[1]-a[1])]);drawDraft()}else SF().map.panBy(-dx/(SF().xz||1),-dy/(SF().xz||1));pd.x=e.clientX;pd.y=e.clientY});
+  if(dragMove&&dpts.length){const a=padLL({clientX:pd.x,clientY:pd.y}),b=padLL(e);dpts=dpts.map(p=>[R6(p[0]+b[0]-a[0]),R6(p[1]+b[1]-a[1])]);drawDraft()}else SF().panPx(dx/(SF().xz||1),dy/(SF().xz||1));pd.x=e.clientX;pd.y=e.clientY});
 pad.addEventListener('pointerup',e=>{if(pd&&!pd.moved&&SF().map&&!dragMove)addPt(padLL(e));pd=null});
 pad.addEventListener('pointercancel',()=>{pd=null});
 pad.addEventListener('wheel',e=>{const map=SF().map;if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});

@@ -265,7 +265,7 @@ ge.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{ge.s
 ge.addEventListener('pointermove',e=>{if(!gd0)return;if(!gd0.moved&&Math.hypot(e.clientX-gd0.x0,e.clientY-gd0.y0)<6)return;gd0.moved=true;
   if(gmode==='move'){const q=ptLL(e),dla=q[0]-gd0.ll[0],dln=q[1]-gd0.ll[1];cgeo=gd0.geo.map(r=>r.map(p=>[p[0]+dla,p[1]+dln]));if(!graf)graf=requestAnimationFrame(()=>{graf=0;drawMap()})}
   else if(gmode==='vert'&&gd0.hit){const q=ptLL(e);const g=cgeo;const h=gd0.hit;if(h.mid&&!h.done){g[h.r].splice(h.i+1,0,q);h.i=h.i+1;h.mid=false;h.done=true}else g[h.r][h.i]=q;if(!graf)graf=requestAnimationFrame(()=>{graf=0;drawMap()})}
-  else{map.panBy(-(e.clientX-gd0.x)/XZ,-(e.clientY-gd0.y)/XZ);gd0.x=e.clientX;gd0.y=e.clientY}});
+  else{panPx((e.clientX-gd0.x)/XZ,(e.clientY-gd0.y)/XZ);gd0.x=e.clientX;gd0.y=e.clientY}});
 ge.addEventListener('pointerup',e=>{if(gd0&&!gd0.moved&&gmode==='shape'){gpts.push(ptLL(e));cgeo=[gpts.slice()];gInfo();drawMap()}
   else if(gd0&&gmode==='vert'){const h=gd0.hit;if(h&&!gd0.moved){ghist.pop();if(!h.mid){const now=Date.now();if(gtap&&gtap.r===h.r&&gtap.i===h.i&&now-gtap.t<450){if(cgeo[h.r].length>3){ghist.push(JSON.stringify(cgeo));cgeo[h.r].splice(h.i,1);toast('꼭짓점을 지웠어요')}else toast('꼭짓점은 3개 이상 있어야 해요');gtap=null}else gtap={r:h.r,i:h.i,t:now}}}gInfo();drawMap()}
   gd0=null});
@@ -281,6 +281,7 @@ $('cUndo').addEventListener('click',()=>{if(csk.length){csk.pop();drawMap()}});
 let lastTap=null;
 function cpt(e){const el=$('kmap'),r=el.getBoundingClientRect(),W=el.offsetWidth,H=el.offsetHeight;return {x:W/2+(e.clientX-(r.left+r.width/2))/XZ,y:H/2+(e.clientY-(r.top+r.height/2))/XZ}}
 function ptLL(e){const c=cpt(e);const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(c.x,c.y));return [q.getLat(),q.getLng()]}
+function panPx(dx,dy){const el=$('kmap');const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(el.offsetWidth/2-dx,el.offsetHeight/2-dy));map.setCenter(q)}   // 부드러운 panBy는 연속 호출 때 거리가 씹혀서 바로 옮김
 function llPt(p){const q=map.getProjection().containerPointFromCoords(new kakao.maps.LatLng(p[0],p[1]));return {x:q.x,y:q.y}}
 const penEl=$('pen');
 penEl.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{penEl.setPointerCapture(e.pointerId)}catch(_){}stroke={pts:[ptLL(e)],x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
@@ -368,8 +369,8 @@ $('xzOut').addEventListener('click',()=>setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1));
   w.addEventListener('touchend',e=>{if(!pz)return;e.stopPropagation();if(e.touches.length===0){setXZ(XZ<1.1?1:XZ);pz=null}},{capture:true,passive:false});
   // 키운 상태에서 한 손가락으로 끌면 손가락만큼만 움직이게 직접 이동
   w.addEventListener('pointerdown',e=>{if(XZ>1&&!own(e.target)&&!pz)pn={x:e.clientX,y:e.clientY,id:e.pointerId}},true);
-  w.addEventListener('pointermove',e=>{if(!pn||pz||e.pointerId!==pn.id)return;map.panBy(-(e.clientX-pn.x)/XZ,-(e.clientY-pn.y)/XZ);pn.x=e.clientX;pn.y=e.clientY},true);
+  w.addEventListener('pointermove',e=>{if(!pn||pz||e.pointerId!==pn.id)return;panPx((e.clientX-pn.x)/XZ,(e.clientY-pn.y)/XZ);pn.x=e.clientX;pn.y=e.clientY},true);
   ['pointerup','pointercancel'].forEach(t=>w.addEventListener(t,()=>{pn=null},true));
 })();
-window.SF={get map(){return map},toast,simplify,get locked(){return LOCK},cpt:e=>cpt(e),get xz(){return XZ}};
+window.SF={panPx:(a,b)=>panPx(a,b),get map(){return map},toast,simplify,get locked(){return LOCK},cpt:e=>cpt(e),get xz(){return XZ}};
 })();
