@@ -48,7 +48,7 @@ function draw(){const k=K(),map=SF().map;pins.forEach(o=>o.setMap(null));pins=[]
     const b=document.createElement('button');b.type='button';b.textContent='보기';b.addEventListener('click',()=>{$('isSheet').hidden=true;card(it,true)});li.appendChild(b);ul.appendChild(li)});
   if(!open().length)ul.innerHTML='<li class="fnote">지금 남은 문제가 없어요</li>';
   if(!k||!map)return;
-  for(const it of open()){const d=document.createElement('button');d.type='button';d.className='ispin';d.textContent='📷'+it.no;d.title=it.text||'';d.addEventListener('click',e=>{e.stopPropagation();card(it,false)});
+  for(const it of open()){const d=document.createElement('button');d.type='button';d.className='ispin';d.textContent=(it.photo?'📷':'🔧')+it.no;d.title=it.text||'';d.addEventListener('click',e=>{e.stopPropagation();card(it,false)});
     const o=new k.CustomOverlay({position:new k.LatLng(it.lat,it.lng),content:d,xAnchor:.5,yAnchor:1.1,zIndex:12,clickable:true});o.setMap(map);pins.push(o)}}
 /* ---- 문제 보기·해결 ---- */
 let cur=null;
