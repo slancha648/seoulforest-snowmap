@@ -224,7 +224,7 @@ function giSave(){if(!csel)return;const n={};GIF.forEach(([k,id])=>{const t=$(id
   try{localStorage.setItem(GIKEY,JSON.stringify(GIL))}catch(e){}giCount();
   $('giSum').textContent=GIL[csel.no]?'(이 기기에서 고침, 아직 공유 전)':'';$('giMsg').textContent=same?'바뀐 내용이 없어요.':'이 기기에 저장했어요. 아래 "모아서 복사"로 보내면 모두에게 보이게 반영해요.';toast(same?'바뀐 내용 없음':'정보를 저장했어요')}
 $('giSave').addEventListener('click',giSave);
-function openC(s){if(csel&&csel!==s)keepCur();penOff();gOff();csel=s;sel=s;const v=cmt[ckey(s)];csk=v?v.sk.map(x=>x.slice()):[];cgeo=v&&v.g?v.g.map(r=>r.map(p=>p.slice())):null;$('cGeoReset').hidden=!cgeo;copt=Object.assign({},v&&v.o||{});
+function openC(s){if(Date.now()-lpAt<900)return;if(csel&&csel!==s)keepCur();penOff();gOff();csel=s;sel=s;const v=cmt[ckey(s)];csk=v?v.sk.map(x=>x.slice()):[];cgeo=v&&v.g?v.g.map(r=>r.map(p=>p.slice())):null;$('cGeoReset').hidden=!cgeo;copt=Object.assign({},v&&v.o||{});
   giFill(s);$('cName').innerHTML=esc(s.no+'. '+s.name)+'<small>'+esc(gcat(s))+' · 면적 '+fmt(s,measure(s))+'</small>';$('cText').value=v?v.t:'';$('cAmt').value='';chipSync();$('cbox').hidden=false;drawMap();
   const r=$('kmap').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)$('kmap').scrollIntoView({block:'start'});if(matchMedia('(pointer:fine)').matches)setTimeout(()=>$('cText').focus({preventScroll:true}),30)}
 function closeC(){penOff();gOff();copt={};csel=null;sel=null;csk=[];cgeo=null;$('cbox').hidden=true;drawMap();renderLists()}
@@ -240,8 +240,8 @@ function gInfo(){if(gmode==='vert'){$('gInfo').textContent='흰 점을 끌어 �
   $('gInfo').textContent=gmode==='move'?'손가락으로 끌어 옮기세요. 확대·축소는 오른쪽 +/- 버튼':(gpts.length?'꼭짓점 '+gpts.length+'개'+(gpts.length<3?' · 3개 이상 찍어 주세요':' · 다 찍었으면 ✓ 완료'):'지도를 톡톡 눌러 새 모양의 꼭짓점을 차례로 찍으세요 (끌면 지도 이동)');$('gUndo').hidden=gmode==='move'}
 function gOn(m){if(!map||!csel||LOCK)return;penOff();gmode=m;gprev=cgeo;gbase=cgeo?cgeo.map(r=>r.map(p=>p.slice())):baseGeo(csel);gpts=[];ghist=[];gtap=null;if(m==='move'||m==='vert')cgeo=gbase.map(r=>r.map(p=>p.slice()));
   if(m==='vert'){const b=new kakao.maps.LatLngBounds();gbase.forEach(r=>r.forEach(p=>b.extend(new kakao.maps.LatLng(p[0],p[1]))));map.setBounds(b,70,20,70,20)}   // 꼭짓점을 잡기 쉽게 정원에 맞춰 확대
-  $('cbox').hidden=true;$('gedit').hidden=false;$('gedit').classList.toggle('tap',m==='shape');$('gbar').hidden=false;gInfo();drawMap()}
-function gEnd(){gmode=null;hobjs.forEach(o=>o.setMap(null));hobjs=[];gd0=null;$('gedit').hidden=true;$('gbar').hidden=true;if(csel)$('cbox').hidden=false;$('cGeoReset').hidden=!cgeo;drawMap()}
+  $('cbox').hidden=true;$('gedit').hidden=false;$('gedit').classList.toggle('tap',m==='shape');$('gbar').hidden=false;gInfo();drawMap();ezSync()}
+function gEnd(){setTimeout(ezSync,0);gmode=null;hobjs.forEach(o=>o.setMap(null));hobjs=[];gd0=null;$('gedit').hidden=true;$('gbar').hidden=true;if(csel)$('cbox').hidden=false;$('cGeoReset').hidden=!cgeo;drawMap()}
 function gOff(){if(!gmode)return;cgeo=gprev;gEnd()}
 let ghist=[],gtap=null,hobjs=[];
 function gHit(e){const c=cpt(e);let best=null,bd=26/XZ;const g=cgeo;if(!g)return null;
@@ -271,12 +271,13 @@ ge.addEventListener('pointerup',e=>{if(gd0&&!gd0.moved&&gmode==='shape'){gpts.pu
   else if(gd0&&gmode==='vert'){const h=gd0.hit;if(h&&!gd0.moved){ghist.pop();if(!h.mid){const now=Date.now();if(gtap&&gtap.r===h.r&&gtap.i===h.i&&now-gtap.t<450){if(cgeo[h.r].length>3){ghist.push(JSON.stringify(cgeo));cgeo[h.r].splice(h.i,1);toast('꼭짓점을 지웠어요')}else toast('꼭짓점은 3개 이상 있어야 해요');gtap=null}else gtap={r:h.r,i:h.i,t:now}}}gInfo();drawMap()}
   gd0=null});
 ge.addEventListener('pointercancel',()=>{gd0=null});
-ge.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});
+ge.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();e.deltaY>0?zOut():zIn()},{passive:false});
+ge.addEventListener('sfpinch',()=>{if(gd0&&gd0.moved&&(gmode==='move'||gmode==='vert'))cgeo=gd0.geo;gd0=null;drawMap()});
 /* ⛶ 크게 보기: 지도를 화면 가득 */
 $('fsBtn').addEventListener('click',()=>{const w=document.querySelector('.mwrap');const on=!w.classList.contains('full');w.classList.toggle('full',on);$('fsBtn').textContent=on?'✕':'⛶';$('fsBtn').setAttribute('aria-label',on?'크게 보기 끝':'지도 크게 보기');document.body.style.overflow=on?'hidden':'';if(map){const c=map.getCenter();setTimeout(()=>{map.relayout();map.setCenter(c)},50)}});
 /* 펜: 지도 위에 손으로 그리기 */
-function penOn(){if(!map||!csel)return;$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='🖊 그리기 끝';$('cUndo').hidden=false;map.setDraggable(false)}
-function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='🖊 메모 그림';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
+function penOn(){if(!map||!csel)return;setTimeout(ezSync,0);$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='🖊 그리기 끝';$('cUndo').hidden=false;map.setDraggable(false)}
+function penOff(){if($('pen').hidden)return;setTimeout(ezSync,0);$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='🖊 메모 그림';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
 $('cPen').addEventListener('click',()=>{if(LOCK)return;$('pen').hidden?penOn():penOff()});
 $('cUndo').addEventListener('click',()=>{if(csk.length){csk.pop();drawMap()}});
 let lastTap=null;
@@ -290,7 +291,7 @@ penEl.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{p
 penEl.addEventListener('pointermove',e=>{if(!stroke)return;if(Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)<3)return;stroke.x=e.clientX;stroke.y=e.clientY;stroke.pts.push(ptLL(e));live.setPath(stroke.pts.map(p=>new kakao.maps.LatLng(p[0],p[1])))});
 let stroke0=null;function endStroke(){if(!stroke)return;const pts=stroke.pts;stroke0={x:stroke.x0,y:stroke.y0};stroke=null;if(live){live.setMap(null);live=null}if(pts.length>=2){csk.push(simplify(pts,1.2));drawMap()}else if(pts.length===1){const t=Date.now(),q=stroke0;if(lastTap&&t-lastTap.t<450&&Math.hypot(q.x-lastTap.x,q.y-lastTap.y)<8){lastTap=null;return}lastTap={t,x:q.x,y:q.y};csk.push(pts);drawMap()}}
 penEl.addEventListener('pointerup',endStroke);penEl.addEventListener('dblclick',e=>e.preventDefault());penEl.addEventListener('pointercancel',endStroke);
-penEl.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});
+penEl.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();e.deltaY>0?zOut():zIn()},{passive:false});
 function simplify(pts,tol){if(pts.length<3)return pts;const la0=pts[0][0]*Math.PI/180,X=p=>[p[1]*88200*Math.cos(la0)/Math.cos(37.545*Math.PI/180),p[0]*111000];const xy=pts.map(X);const keep=new Array(pts.length).fill(false);keep[0]=keep[pts.length-1]=true;
   (function dp(i,j){let m=-1,d=0;const[a,b]=[xy[i],xy[j]];const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-9;for(let k=i+1;k<j;k++){const t=Math.abs((b[0]-a[0])*(a[1]-xy[k][1])-(a[0]-xy[k][0])*(b[1]-a[1]))/L;if(t>d){d=t;m=k}}if(d>tol){keep[m]=true;dp(i,m);dp(m,j)}})(0,pts.length-1);
   return pts.filter((_,i)=>keep[i])}
@@ -373,5 +374,38 @@ $('xzOut').addEventListener('click',()=>setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1));
   w.addEventListener('pointermove',e=>{if(!pn||pz||e.pointerId!==pn.id)return;panPx((e.clientX-pn.x)/XZ,(e.clientY-pn.y)/XZ);pn.x=e.clientX;pn.y=e.clientY},true);
   ['pointerup','pointercancel'].forEach(t=>w.addEventListener(t,()=>{pn=null},true));
 })();
-window.SF={panPx:(a,b)=>panPx(a,b),get map(){return map},toast,simplify,get locked(){return LOCK},cpt:e=>cpt(e),get xz(){return XZ}};
+/* ---- 확대·축소 한 단계: 카카오 단계 → 1단계 뒤엔 돋보기 ---- */
+function zIn(){if(!map)return;const lv=map.getLevel();if(lv>1)map.setLevel(lv-1);else setXZ(XZ<1.5?1.5:XZ<2?2:XZ<3?3:4)}
+function zOut(){if(!map)return;if(XZ>1)setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1);else map.setLevel(map.getLevel()+1)}
+function ezSync(){const on=['gedit','pen','fpad'].some(i=>$(i)&&!$(i).hidden);$('ezBox').hidden=!on}
+$('ezIn').addEventListener('click',zIn);$('ezOut').addEventListener('click',zOut);
+/* 고치기·그리기 판(#gedit·#pen·#fpad) 위 두 손가락 벌리기/오므리기 = 확대/축소 */
+['gedit','pen','fpad'].forEach(id=>{const el=$(id);if(!el)return;const pts=new Map();let pz=null;
+  const d=()=>{const a=[...pts.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
+  el.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){pz={d0:d()};el.dispatchEvent(new Event('sfpinch'));e.stopImmediatePropagation()}},true);
+  el.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pz)return;e.stopImmediatePropagation();if(pts.size<2)return;const r=d()/pz.d0;
+    if(r>1.35){zIn();pz.d0=d()}else if(r<0.74){zOut();pz.d0=d()}},true);
+  const up=e=>{pts.delete(e.pointerId);if(pz){e.stopImmediatePropagation();if(pts.size===0)pz=null}};
+  el.addEventListener('pointerup',up,true);el.addEventListener('pointercancel',up,true);
+  el.style.touchAction='none'});
+/* ---- 지도를 꾹 누르면 그 자리 메뉴: 구조물 추가 ---- */
+let lpAt=0;
+(function(){const w=document.querySelector('.mwrap');let t=null,st=null,ll=null;
+  const own=x=>x.closest&&x.closest('#gedit,#pen,#fpad,button,#cbox,#gbar,#fmini,#fForm,#fCard,#isBox,#isCard,#isSheet,.sheet,#lpMenu,#xzBox,#ezBox');
+  const stop=()=>{clearTimeout(t);t=null};
+  w.addEventListener('pointerdown',e=>{if(!map||own(e.target)||e.button>0){stop();return}if(t){stop();return}st={x:e.clientX,y:e.clientY};ll=ptLL(e);
+    t=setTimeout(()=>{t=null;lpAt=Date.now();if(navigator.vibrate)navigator.vibrate(30);lpShow(st,ll)},600)},true);
+  w.addEventListener('pointermove',e=>{if(t&&st&&Math.hypot(e.clientX-st.x,e.clientY-st.y)>10)stop()},true);
+  ['pointerup','pointercancel'].forEach(k=>w.addEventListener(k,stop,true));
+  w.addEventListener('contextmenu',e=>{if(!own(e.target))e.preventDefault()});
+  function lpShow(p,q){const m=$('lpMenu'),r=w.getBoundingClientRect();m.hidden=false;m.dataset.ll=JSON.stringify(q);
+    m.style.left=Math.min(Math.max(8,p.x-r.left-90),r.width-196)+'px';m.style.top=Math.min(Math.max(8,p.y-r.top+12),r.height-170)+'px';
+    if(lpMark)lpMark.setMap(null);const dv=document.createElement('div');dv.className='lpdot';lpMark=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(q[0],q[1]),content:dv,xAnchor:.5,yAnchor:.5,zIndex:9});lpMark.setMap(map)}
+})();
+let lpMark=null;
+function lpHide(){$('lpMenu').hidden=true;if(lpMark){lpMark.setMap(null);lpMark=null}}
+$('lpPoint').addEventListener('click',()=>{const q=JSON.parse($('lpMenu').dataset.ll);lpHide();if(LOCK){toast('🔓 잠금을 풀어야 추가할 수 있어요');return}closeC();window.SFF&&SFF.startAt(q,true)});
+$('lpDraw').addEventListener('click',()=>{const q=JSON.parse($('lpMenu').dataset.ll);lpHide();if(LOCK){toast('🔓 잠금을 풀어야 추가할 수 있어요');return}closeC();window.SFF&&SFF.startAt(q,false)});
+$('lpClose').addEventListener('click',lpHide);
+window.SF={ezSync:()=>ezSync(),panPx:(a,b)=>panPx(a,b),get map(){return map},toast,simplify,get locked(){return LOCK},cpt:e=>cpt(e),get xz(){return XZ}};
 })();

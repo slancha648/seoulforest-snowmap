@@ -117,12 +117,16 @@ $('fCDel').addEventListener('click',async()=>{if(!cur)return;if(!confirm(cur.kin
   else{const api=SFI();const by=(api&&api.name())||(prompt('이름을 적어 주세요')||'').trim();if(!by)return;try{await api.api({action:'sdel',no:cur.no,by});await api.reload()}catch(e){toast('못 지웠어요: '+e.message);return}}
   $('fCard').hidden=true;render();toast('지웠어요')});
 /* issue.js가 시트를 읽을 때마다 넘겨 줌. structs가 없으면 아직 구조물을 못 받는 예전 시트 */
-window.SFF={setStructs(a){serverOK=Array.isArray(a);structs=serverOK?a:[];render();flush()}};
+window.SFF={setStructs(a){serverOK=Array.isArray(a);structs=serverOK?a:[];render();flush()},
+  // 지도를 꾹 누른 자리에서 시작: asPoint면 점 하나로 바로 적는 칸, 아니면 그 점부터 이어 그리기
+  startAt(ll,asPoint){setMode(true,false,true);document.querySelectorAll('input[name="fShape"]').forEach(x=>{x.checked=x.value===(asPoint?'점':'구역')});dpts=[[R6(ll[0]),R6(ll[1])]];drawDraft();
+    if(asPoint)$('fMOk').click();else toast('이어서 지도를 톡톡 눌러 꼭짓점을 찍고 ✓ 확인')}};
+pad.addEventListener('sfpinch',()=>{pd=null});
 
 /* ---- 현장 모드 켜고 끄기 ---- */
-function setMode(on,keep){mode=on;if(!keep){editing=null;dragMove=false;$('fDrag').hidden=true;$('fDrag').setAttribute('aria-pressed','false')}$('fBtn').setAttribute('aria-pressed',on?'true':'false');drawing(on);$('fForm').hidden=true;
-  if(on){locOn();['isBox','isCard','isSheet','fCard'].forEach(i=>{if($(i))$(i).hidden=true});toast('내 위치로 가요. 지도를 톡 눌러 점을 찍으세요')}
-  else{locOff();dpts=[];if(SFI())SFI().micStop()}drawDraft()}
+function setMode(on,keep,noLoc){mode=on;if(!keep){editing=null;dragMove=false;$('fDrag').hidden=true;$('fDrag').setAttribute('aria-pressed','false')}$('fBtn').setAttribute('aria-pressed',on?'true':'false');drawing(on);$('fForm').hidden=true;
+  if(on){if(!noLoc){locOn();toast('내 위치로 가요. 지도를 톡 눌러 점을 찍으세요')}['isBox','isCard','isSheet','fCard'].forEach(i=>{if($(i))$(i).hidden=true})}
+  else{locOff();dpts=[];if(SFI())SFI().micStop()}drawDraft();if(SF().ezSync)SF().ezSync()}
 $('fBtn').addEventListener('click',()=>setMode(!mode));
 $('fMEnd').addEventListener('click',()=>{if(dpts.length&&!confirm('찍은 점을 버리고 끝낼까요?'))return;setMode(false)});
 let tries=0;const iv=setInterval(()=>{if(SF().map){clearInterval(iv);render();if(QS.has('field'))setMode(true)}else if(++tries>60)clearInterval(iv)},500);
