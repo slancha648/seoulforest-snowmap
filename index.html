@@ -14,6 +14,13 @@ header.band h1{font-size:clamp(22px,5vw,32px);margin:0 0 6px}
 .mwrap.full{position:fixed;inset:0;z-index:1000;background:#fff}
 .mwrap.full #kmap{height:100svh}
 #fsBtn{position:absolute;left:8px;top:8px;z-index:19;font:700 18px/1 inherit;width:44px;height:44px;border-radius:10px;border:1px solid #868e96;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#kmap{transform-origin:50% 50%}
+.mwrap{overflow:hidden}
+#xzBox{position:absolute;left:8px;top:60px;z-index:19;display:flex;flex-direction:column;align-items:center;gap:4px;background:rgba(255,255,255,.92);border-radius:10px;padding:4px;box-shadow:0 1px 3px rgba(0,0,0,.25);font-size:12px;font-weight:700}
+#xzBox[hidden]{display:none}
+#xzBox button{width:44px;height:40px;border-radius:8px;border:1px solid #868e96;background:#fff;font-size:15px}
+.vh{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #e8251a;box-shadow:0 0 0 1px #fff;pointer-events:none}
+.vh.mid{width:11px;height:11px;border-width:2px;opacity:.85}
 #gedit{position:absolute;inset:0;z-index:7;touch-action:none;cursor:move}
 #gedit.tap{cursor:crosshair}
 #gbar{position:absolute;left:8px;right:8px;top:8px;z-index:22;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border-radius:10px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.3);font-size:14px}
@@ -194,6 +201,7 @@ body.drawing .glab{pointer-events:none}
     <div class="mapbox">
      <div class="mwrap">
       <div id="kmap"></div>
+      <div id="xzBox" hidden><button type="button" id="xzIn" aria-label="지도 더 크게 (돋보기)">🔍＋</button><span id="xzLab">더 크게</span><button type="button" id="xzOut" aria-label="돋보기 작게" hidden>🔍－</button></div>
       <button type="button" id="fsBtn" aria-label="지도 크게 보기" title="지도를 화면 가득 크게">⛶</button>
       <div id="gedit" role="application" aria-label="모양 고치기 영역" hidden></div>
       <div id="gbar" hidden><span id="gInfo"></span><button type="button" id="gUndo" aria-label="점 하나 취소">↶</button><button type="button" id="gOk" class="primary">✓ 완료</button><button type="button" id="gCancel">취소</button></div>
@@ -268,7 +276,8 @@ body.drawing .glab{pointer-events:none}
        <div class="ctools">
         <button type="button" id="cSave" class="primary">저장</button>
         <button type="button" id="cMove" title="끌어서 통째로 옮겨요">✥ 옮기기</button>
-        <button type="button" id="cShape" title="지도를 톡톡 눌러 꼭짓점을 찍으면 그 모양으로 바뀌어요">✏️ 모양 새로 그리기</button>
+        <button type="button" id="cVert" title="지금 모양의 꼭짓점을 끌어서 고쳐요">⬚ 꼭짓점 고치기</button>
+        <button type="button" id="cShape" title="지도를 톡톡 눌러 꼭짓점을 찍으면 그 모양으로 바뀌어요">✏️ 처음부터 새로 그리기</button>
         <button type="button" id="cGeoReset" hidden>원래 모양으로</button>
         <button type="button" id="cPen" aria-pressed="false">🖊 메모 그림</button>
         <button type="button" id="cUndo" hidden>↶ 점 하나 취소</button>
@@ -429,8 +438,8 @@ body.drawing .glab{pointer-events:none}
    <li><b>📷 사진</b>: 정비할 곳을 찍고 글이나 🎤 말로 내용을 적으면 그 자리에 핀이 서요. 모두 보고, 해결한 사람이 ✅ 완료를 누르면 사라져요. 📋는 남은 목록과 해결 내역이에요.</li>
    <li><b>📍 현장</b>: 내 위치로 간 뒤 지도를 톡톡 눌러 점·선·구역을 그리고, ✓ 확인을 눌러 종류와 내용을 적으면 구조물로 저장돼요.</li>
    <li><b>코멘트</b>: 정원이나 길을 눌러 고칠 점을 적고 '코멘트·정원 정보 모아서 복사'로 한 번에 보내 주세요. 반영되면 저절로 지워져요. 칸 안의 정원 정보를 펼치면 수목·시설·관수시설 현황도 적을 수 있어요.</li>
-   <li><b>모양 고치기</b>: 정원·데크·길을 누른 뒤 ✥ 옮기기(끌어서 옮김)나 ✏️ 모양 새로 그리기(톡톡 눌러 꼭짓점)를 쓰면 바로 그 모양으로 보여요. 저장 후 모아서 복사로 보내면 모두에게 반영해요.</li>
-   <li><b>⛶ 크게 보기</b>: 지도를 화면 가득 키워요. 카카오 지도는 가장 크게 확대한 단계가 정해져 있어 그보다 더 확대는 안 돼요.</li>
+   <li><b>모양 고치기</b>: 정원·데크·길을 누른 뒤 ✥ 옮기기(통째로 끌기), ⬚ 꼭짓점 고치기(흰 점 끌기·두 번 눌러 지우기), ✏️ 처음부터 새로 그리기를 쓰면 바로 그 모양으로 보여요. 저장 후 모아서 복사로 보내면 모두에게 반영해요.</li>
+   <li><b>⛶ 크게 보기·🔍 더 크게</b>: ⛶는 지도를 화면 가득 키워요. 카카오 지도를 끝까지 확대하면 왼쪽에 🔍＋가 나오고, 거기서 두 손가락으로 벌리거나 🔍＋를 누르면 최대 4배까지 더 커지고 손을 떼도 그대로예요(글자·선이 조금 흐려져요).</li>
    <li><b>산책로(검토용)</b>: 켜면 지도 색으로 딴 산책로가 청록색으로 보여요. 점선은 광장·무대 같은 넓은 면이에요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요.</li>
   </ul>
   <h2>위치 정확도</h2>

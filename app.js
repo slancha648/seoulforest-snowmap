@@ -123,6 +123,7 @@ function drawMap(){
     const o2=new k.CustomOverlay({position:new k.LatLng(la,lo),content:dot,xAnchor:.5,yAnchor:.5,zIndex:2});o2.setMap(map);objs.push(o2);
   }
   sketchObjs(k);
+  if(gmode==='vert')gHandles(k,LL);
   setTimeout(raiseVectors,0);
 }
 
@@ -225,7 +226,7 @@ function giSave(){if(!csel)return;const n={};GIF.forEach(([k,id])=>{const t=$(id
 $('giSave').addEventListener('click',giSave);
 function openC(s){if(csel&&csel!==s)keepCur();penOff();gOff();csel=s;sel=s;const v=cmt[ckey(s)];csk=v?v.sk.map(x=>x.slice()):[];cgeo=v&&v.g?v.g.map(r=>r.map(p=>p.slice())):null;$('cGeoReset').hidden=!cgeo;copt=Object.assign({},v&&v.o||{});
   giFill(s);$('cName').innerHTML=esc(s.no+'. '+s.name)+'<small>'+esc(gcat(s))+' · 면적 '+fmt(s,measure(s))+'</small>';$('cText').value=v?v.t:'';$('cAmt').value='';chipSync();$('cbox').hidden=false;drawMap();
-  const r=$('kmap').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)$('kmap').scrollIntoView({block:'start'});setTimeout(()=>$('cText').focus({preventScroll:true}),30)}
+  const r=$('kmap').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)$('kmap').scrollIntoView({block:'start'});if(matchMedia('(pointer:fine)').matches)setTimeout(()=>$('cText').focus({preventScroll:true}),30)}
 function closeC(){penOff();gOff();copt={};csel=null;sel=null;csk=[];cgeo=null;$('cbox').hidden=true;drawMap();renderLists()}
 function saveC(){if(!csel)return;keepCur();const n=csel.name,has=!!cmt[ckey(csel)];$('cMsg').textContent=has?n+' 코멘트를 저장했어요.':n+' 코멘트를 지웠어요.';toast(has?'저장했어요':'지웠어요');closeC()}
 $('cSave').addEventListener('click',saveC);
@@ -233,26 +234,41 @@ $('cText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.
 $('cDel').addEventListener('click',()=>{if(!csel)return;$('cText').value='';csk=[];copt={};cgeo=null;saveC()});
 $('cClose').addEventListener('click',()=>{keepCur();closeC()});
 /* ---- 모양 고치기: ✥ 옮기기(끌기) · ✏️ 모양 새로 그리기(톡톡 꼭짓점) ---- */
-let gmode=null,gbase=null,gprev=null,gpts=[],gd0=null,graf=0;
+let XZ=1,gmode=null,gbase=null,gprev=null,gpts=[],gd0=null,graf=0;
 const baseGeo=s=>s.rings?s.rings.map(r=>r.map(p=>p.slice())):s.parts?s.parts.map(r=>r.map(p=>p.slice())):[s.path.map(p=>p.slice())];
-function gInfo(){$('gInfo').textContent=gmode==='move'?'손가락으로 끌어 옮기세요. 확대·축소는 오른쪽 +/- 버튼':(gpts.length?'꼭짓점 '+gpts.length+'개'+(gpts.length<3?' · 3개 이상 찍어 주세요':' · 다 찍었으면 ✓ 완료'):'지도를 톡톡 눌러 새 모양의 꼭짓점을 차례로 찍으세요 (끌면 지도 이동)');$('gUndo').hidden=gmode==='move'}
-function gOn(m){if(!map||!csel||LOCK)return;penOff();gmode=m;gprev=cgeo;gbase=cgeo?cgeo.map(r=>r.map(p=>p.slice())):baseGeo(csel);gpts=[];if(m==='move')cgeo=gbase.map(r=>r.map(p=>p.slice()));
+function gInfo(){if(gmode==='vert'){$('gInfo').textContent='흰 점을 끌어 꼭짓점을 옮기세요. 변 가운데 작은 점을 끌면 꼭짓점이 늘고, 흰 점을 두 번 톡톡 누르면 지워져요';$('gUndo').hidden=!ghist.length;return}
+  $('gInfo').textContent=gmode==='move'?'손가락으로 끌어 옮기세요. 확대·축소는 오른쪽 +/- 버튼':(gpts.length?'꼭짓점 '+gpts.length+'개'+(gpts.length<3?' · 3개 이상 찍어 주세요':' · 다 찍었으면 ✓ 완료'):'지도를 톡톡 눌러 새 모양의 꼭짓점을 차례로 찍으세요 (끌면 지도 이동)');$('gUndo').hidden=gmode==='move'}
+function gOn(m){if(!map||!csel||LOCK)return;penOff();gmode=m;gprev=cgeo;gbase=cgeo?cgeo.map(r=>r.map(p=>p.slice())):baseGeo(csel);gpts=[];ghist=[];gtap=null;if(m==='move'||m==='vert')cgeo=gbase.map(r=>r.map(p=>p.slice()));
   $('cbox').hidden=true;$('gedit').hidden=false;$('gedit').classList.toggle('tap',m==='shape');$('gbar').hidden=false;gInfo();drawMap()}
-function gEnd(){gmode=null;gd0=null;$('gedit').hidden=true;$('gbar').hidden=true;if(csel)$('cbox').hidden=false;$('cGeoReset').hidden=!cgeo;drawMap()}
+function gEnd(){gmode=null;hobjs.forEach(o=>o.setMap(null));hobjs=[];gd0=null;$('gedit').hidden=true;$('gbar').hidden=true;if(csel)$('cbox').hidden=false;$('cGeoReset').hidden=!cgeo;drawMap()}
 function gOff(){if(!gmode)return;cgeo=gprev;gEnd()}
+let ghist=[],gtap=null,hobjs=[];
+function gHit(e){const c=cpt(e);let best=null,bd=26/XZ;const g=cgeo;if(!g)return null;
+  g.forEach((ring,r)=>ring.forEach((p,i)=>{const a=llPt(p),d=Math.hypot(a.x-c.x,a.y-c.y);if(d<bd){bd=d;best={r,i,mid:false}}}));
+  if(!best)g.forEach((ring,r)=>ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length],a=llPt([(p[0]+q[0])/2,(p[1]+q[1])/2]),d=Math.hypot(a.x-c.x,a.y-c.y);if(d<bd*.8){bd=d;best={r,i,mid:true}}}));
+  return best}
+function gHandles(k,LL){hobjs.forEach(o=>o.setMap(null));hobjs=[];if(!cgeo)return;
+  cgeo.forEach(ring=>ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];
+    const d=document.createElement('div');d.className='vh';const o=new k.CustomOverlay({position:LL(p),content:d,xAnchor:.5,yAnchor:.5,zIndex:9});o.setMap(map);hobjs.push(o);objs.push(o);
+    const m=document.createElement('div');m.className='vh mid';const o2=new k.CustomOverlay({position:LL([(p[0]+q[0])/2,(p[1]+q[1])/2]),content:m,xAnchor:.5,yAnchor:.5,zIndex:8});o2.setMap(map);hobjs.push(o2);objs.push(o2)}))}
 $('cMove').addEventListener('click',()=>gOn('move'));
+$('cVert').addEventListener('click',()=>gOn('vert'));
 $('cShape').addEventListener('click',()=>gOn('shape'));
 $('cGeoReset').addEventListener('click',()=>{cgeo=null;$('cGeoReset').hidden=true;drawMap();toast('원래 모양으로 돌렸어요. 저장을 눌러야 남아요')});
-$('gUndo').addEventListener('click',()=>{gpts.pop();cgeo=gpts.length?[gpts.slice()]:null;gInfo();drawMap()});
+$('gUndo').addEventListener('click',()=>{if(gmode==='vert'){if(ghist.length)cgeo=JSON.parse(ghist.pop());gInfo();drawMap();return}gpts.pop();cgeo=gpts.length?[gpts.slice()]:null;gInfo();drawMap()});
 $('gCancel').addEventListener('click',gOff);
 $('gOk').addEventListener('click',()=>{if(gmode==='shape'&&gpts.length<3){toast('꼭짓점을 3개 이상 찍어 주세요');return}
-  const m=gmode;if(m==='shape')cgeo=[gpts.slice()];copt.k=m==='move'?'이동':'새로 그림';chipSync();gEnd();toast(m==='move'?'옮긴 자리로 보여요. 저장을 눌러 남기세요':'새 모양으로 보여요. 저장을 눌러 남기세요')});
+  const m=gmode;if(m==='shape')cgeo=[gpts.slice()];copt.k=m==='move'?'이동':m==='vert'?'변 맞춤':'새로 그림';chipSync();gEnd();toast(m==='move'?'옮긴 자리로 보여요. 저장을 눌러 남기세요':'고친 모양으로 보여요. 저장을 눌러 남기세요')});
 const ge=$('gedit');
-ge.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{ge.setPointerCapture(e.pointerId)}catch(_){}gd0={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,ll:ptLL(e),moved:false,geo:(cgeo||gbase).map(r=>r.map(p=>p.slice()))}});
+ge.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{ge.setPointerCapture(e.pointerId)}catch(_){}gd0={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,ll:ptLL(e),moved:false,geo:(cgeo||gbase).map(r=>r.map(p=>p.slice()))};
+  if(gmode==='vert'){gd0.hit=gHit(e);if(gd0.hit){ghist.push(JSON.stringify(cgeo));if(ghist.length>40)ghist.shift()}}});
 ge.addEventListener('pointermove',e=>{if(!gd0)return;if(!gd0.moved&&Math.hypot(e.clientX-gd0.x0,e.clientY-gd0.y0)<6)return;gd0.moved=true;
   if(gmode==='move'){const q=ptLL(e),dla=q[0]-gd0.ll[0],dln=q[1]-gd0.ll[1];cgeo=gd0.geo.map(r=>r.map(p=>[p[0]+dla,p[1]+dln]));if(!graf)graf=requestAnimationFrame(()=>{graf=0;drawMap()})}
-  else{map.panBy(-(e.clientX-gd0.x),-(e.clientY-gd0.y));gd0.x=e.clientX;gd0.y=e.clientY}});
-ge.addEventListener('pointerup',e=>{if(gd0&&!gd0.moved&&gmode==='shape'){gpts.push(ptLL(e));cgeo=[gpts.slice()];gInfo();drawMap()}gd0=null});
+  else if(gmode==='vert'&&gd0.hit){const q=ptLL(e);const g=cgeo;const h=gd0.hit;if(h.mid&&!h.done){g[h.r].splice(h.i+1,0,q);h.i=h.i+1;h.mid=false;h.done=true}else g[h.r][h.i]=q;if(!graf)graf=requestAnimationFrame(()=>{graf=0;drawMap()})}
+  else{map.panBy(-(e.clientX-gd0.x)/XZ,-(e.clientY-gd0.y)/XZ);gd0.x=e.clientX;gd0.y=e.clientY}});
+ge.addEventListener('pointerup',e=>{if(gd0&&!gd0.moved&&gmode==='shape'){gpts.push(ptLL(e));cgeo=[gpts.slice()];gInfo();drawMap()}
+  else if(gd0&&gmode==='vert'){const h=gd0.hit;if(h&&!gd0.moved){ghist.pop();if(!h.mid){const now=Date.now();if(gtap&&gtap.r===h.r&&gtap.i===h.i&&now-gtap.t<450){if(cgeo[h.r].length>3){ghist.push(JSON.stringify(cgeo));cgeo[h.r].splice(h.i,1);toast('꼭짓점을 지웠어요')}else toast('꼭짓점은 3개 이상 있어야 해요');gtap=null}else gtap={r:h.r,i:h.i,t:now}}}gInfo();drawMap()}
+  gd0=null});
 ge.addEventListener('pointercancel',()=>{gd0=null});
 ge.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});
 /* ⛶ 크게 보기: 지도를 화면 가득 */
@@ -263,7 +279,9 @@ function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hi
 $('cPen').addEventListener('click',()=>{if(LOCK)return;$('pen').hidden?penOn():penOff()});
 $('cUndo').addEventListener('click',()=>{if(csk.length){csk.pop();drawMap()}});
 let lastTap=null;
-function ptLL(e){const r=$('kmap').getBoundingClientRect();const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX-r.left,e.clientY-r.top));return [q.getLat(),q.getLng()]}
+function cpt(e){const el=$('kmap'),r=el.getBoundingClientRect(),W=el.offsetWidth,H=el.offsetHeight;return {x:W/2+(e.clientX-(r.left+r.width/2))/XZ,y:H/2+(e.clientY-(r.top+r.height/2))/XZ}}
+function ptLL(e){const c=cpt(e);const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(c.x,c.y));return [q.getLat(),q.getLng()]}
+function llPt(p){const q=map.getProjection().containerPointFromCoords(new kakao.maps.LatLng(p[0],p[1]));return {x:q.x,y:q.y}}
 const penEl=$('pen');
 penEl.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{penEl.setPointerCapture(e.pointerId)}catch(_){}stroke={pts:[ptLL(e)],x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
   live=new kakao.maps.Polyline({path:[],strokeWeight:4,strokeColor:'#e8251a',strokeOpacity:1});live.setMap(map)});
@@ -310,7 +328,7 @@ function boot(key){
     if(!CLEAN){map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT)}
     kakao.maps.event.addListener(map,'click',e=>{if(LOCK)return;if(draw)addPt(e.latLng)});
-    kakao.maps.event.addListener(map,'zoom_changed',()=>{if(!draw)drawMap()});drawMap();renderLists();
+    kakao.maps.event.addListener(map,'zoom_changed',()=>{if(map.getLevel()>1&&XZ>1)setXZ(1);xzUI();if(!draw)drawMap()});xzUI();drawMap();renderLists();
   });
   sc.onerror=()=>{$('keybox').classList.add('on');$('keymsg').textContent='지도를 불러오지 못했어요. 키, 등록한 도메인, 카카오맵 사용 설정(ON)을 확인하세요.'};
   document.head.appendChild(sc);
@@ -337,5 +355,21 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
 })();
 if(cGone&&$('cMsg'))$('cMsg').textContent='반영이 끝난 정원 '+cGone+'곳의 코멘트·그림은 지웠어요.';
 if($('lockBtn')){$('lockBtn').addEventListener('click',()=>setLock(!LOCK));setLock(LOCK)}
-window.SF={get map(){return map},toast,simplify,get locked(){return LOCK}};
+/* ---- 돋보기 확대: 카카오는 1단계까지만 확대되므로 그 뒤는 지도 화면 자체를 키워서 보여 줌(손을 떼도 유지) ---- */
+function setXZ(v){XZ=Math.max(1,Math.min(4,v));const el=$('kmap');el.style.transform=XZ>1?'scale('+XZ+')':'';if(map)map.setDraggable(XZ<=1);xzUI()}
+function xzUI(){const lv=map?map.getLevel():9;$('xzBox').hidden=!(lv<=1||XZ>1);$('xzLab').textContent=XZ>1?'×'+(Math.round(XZ*10)/10):'더 크게';$('xzOut').hidden=XZ<=1}
+$('xzIn').addEventListener('click',()=>setXZ(XZ<1.5?1.5:XZ<2?2:XZ<3?3:4));
+$('xzOut').addEventListener('click',()=>setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1));
+(function(){const w=document.querySelector('.mwrap');let pz=null,pn=null;
+  const own=t=>t.closest&&t.closest('#gedit,#pen,#fpad,button,#cbox,#gbar,#fmini,#fForm,#fCard,#isBox,#isCard,#isSheet,.sheet');
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  w.addEventListener('touchstart',e=>{if(!map)return;if(e.touches.length===2&&(map.getLevel()<=1||XZ>1)&&!own(e.target)){pz={d:dist(e.touches),s:XZ};e.stopPropagation();e.preventDefault()}},{capture:true,passive:false});
+  w.addEventListener('touchmove',e=>{if(!pz)return;e.stopPropagation();e.preventDefault();if(e.touches.length<2)return;const r=dist(e.touches)/pz.d;setXZ(pz.s*r)},{capture:true,passive:false});
+  w.addEventListener('touchend',e=>{if(!pz)return;e.stopPropagation();if(e.touches.length===0){setXZ(XZ<1.1?1:XZ);pz=null}},{capture:true,passive:false});
+  // 키운 상태에서 한 손가락으로 끌면 손가락만큼만 움직이게 직접 이동
+  w.addEventListener('pointerdown',e=>{if(XZ>1&&!own(e.target)&&!pz)pn={x:e.clientX,y:e.clientY,id:e.pointerId}},true);
+  w.addEventListener('pointermove',e=>{if(!pn||pz||e.pointerId!==pn.id)return;map.panBy(-(e.clientX-pn.x)/XZ,-(e.clientY-pn.y)/XZ);pn.x=e.clientX;pn.y=e.clientY},true);
+  ['pointerup','pointercancel'].forEach(t=>w.addEventListener(t,()=>{pn=null},true));
+})();
+window.SF={get map(){return map},toast,simplify,get locked(){return LOCK},cpt:e=>cpt(e),get xz(){return XZ}};
 })();
