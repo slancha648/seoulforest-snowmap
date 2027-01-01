@@ -44,13 +44,13 @@ function locOn(){if(watch!==null)return;follow=true;
 function locOff(){if(watch===null)return;if(fake)clearInterval(watch);else navigator.geolocation.clearWatch(watch);watch=null;if(meDot){meDot.setMap(null);meCirc.setMap(null)}}
 
 /* ---- 그리기 ---- */
-let dpts=[],dobj=[],mode=false;
+let dpts=[],dobj=[],mode=false,editing=null,dragMove=false;
 const pad=$('fpad');
 const shape=()=>document.querySelector('input[name="fShape"]:checked').value;
 const need=s=>s==='점'?1:s==='선'?2:3;
 function addPt(p){if(shape()==='점')dpts=[];dpts.push([R6(p[0]),R6(p[1])]);drawDraft()}
 function measureTxt(s,p){return s==='선'?Math.round(plen(p))+'m':s==='면'?Math.round(parea(p))+'㎡':''}
-function info(){const s=shape(),n=dpts.length;
+function info(){const s=shape(),n=dpts.length;if(editing&&dragMove){$('fMiniInfo').textContent='지도를 끌면 '+editing.kind+'이(가) 통째로 따라와요. 다 옮겼으면 ✓ 확인';return}
   $('fMiniInfo').textContent=!n?(s==='점'?'지도를 톡 눌러 점을 찍으세요 (끌면 지도 이동)':'지도를 톡톡 눌러 '+SHAPE_NAME[s]+'의 꼭짓점을 찍으세요 (끌면 지도 이동)'):(SHAPE_NAME[s]+' · 점 '+n+'개 '+measureTxt(s,dpts)+(n<need(s)?' · 점을 더 찍어 주세요':' · 다 찍었으면 ✓ 확인'))}
 function drawDraft(){const k=K(),map=SF().map;dobj.forEach(o=>o.setMap(null));dobj=[];info();if(!k||!map)return;
   const s=shape(),path=dpts.map(p=>new k.LatLng(p[0],p[1]));
@@ -60,16 +60,18 @@ document.querySelectorAll('input[name="fShape"]').forEach(r=>r.addEventListener(
 $('fHere').addEventListener('click',()=>{if(!me){locOn();toast('내 위치를 찾는 중이에요. 잠시 뒤 다시 눌러 주세요');return}if(me.acc>30)toast('정확도가 ±'+Math.round(me.acc)+'m라 오차가 클 수 있어요');addPt([me.lat,me.lng])});
 $('fMUndo').addEventListener('click',()=>{dpts.pop();drawDraft()});
 function drawing(on){pad.hidden=!on;$('fmini').hidden=!on;if(on)info()}
-$('fMOk').addEventListener('click',()=>{const s=shape();if(dpts.length<need(s)){toast(SHAPE_NAME[s]+'은(는) 점을 '+need(s)+'개 이상 찍어 주세요');return}
+$('fMOk').addEventListener('click',()=>{const s=shape();dragMove=false;$('fDrag').setAttribute('aria-pressed','false');if(dpts.length<need(s)){toast(SHAPE_NAME[s]+'은(는) 점을 '+need(s)+'개 이상 찍어 주세요');return}
   $('fFormInfo').textContent=SHAPE_NAME[s]+(measureTxt(s,dpts)?' · '+measureTxt(s,dpts):'');$('fWho').value=SFI()?SFI().name():'';
   drawing(false);$('fForm').hidden=false;$('fCard').hidden=true});
 $('fBack').addEventListener('click',()=>{if(SFI())SFI().micStop();$('fForm').hidden=true;drawing(true)});
-$('fCancel').addEventListener('click',()=>{if(SFI())SFI().micStop();$('fForm').hidden=true;dpts=[];$('fText').value='';drawing(true);drawDraft()});
+$('fCancel').addEventListener('click',()=>{if(SFI())SFI().micStop();$('fForm').hidden=true;dpts=[];$('fText').value='';if(editing){editing=null;dragMove=false;$('fDrag').hidden=true;render()}drawing(true);drawDraft()});
 setTimeout(()=>{if(SFI())SFI().mic($('fMic'),$('fText'))},0);
 $('fSave').addEventListener('click',async()=>{const who=$('fWho').value.trim();if(!who){toast('이름을 적어 주세요. 누가 추가했는지 남아요');$('fWho').focus();return}
   if(SFI()){SFI().setName(who);SFI().micStop()}
   const it={kind:$('fKind').value,shape:shape(),text:$('fText').value.trim(),pts:dpts.slice(),by:who};
-  $('fSave').disabled=true;const ok=await upload(it);$('fSave').disabled=false;
+  $('fSave').disabled=true;
+  if(editing){const old=editing;if(old.mine){pend=pend.filter(x=>x.id!==old.id);savePend()}else{const api=SFI();try{await api.api({action:'sdel',no:old.no,by:who})}catch(e){toast('예전 모양을 못 지웠어요: '+e.message);$('fSave').disabled=false;return}}}
+  const ok=await upload(it);$('fSave').disabled=false;if(editing){editing=null;dragMove=false;$('fDrag').hidden=true;$('fDrag').setAttribute('aria-pressed','false')}
   toast(ok?'저장했어요. 모두의 지도에 보여요':'이 기기에 저장했어요. 공유 시트가 준비되면 저절로 올라가요');
   dpts=[];$('fText').value='';$('fForm').hidden=true;drawing(true);drawDraft();render()});
 /* 시트에 올림. 못 올리면 이 기기에 둠 */
@@ -84,14 +86,15 @@ async function flush(){const api=SFI();if(!api||!api.url()||!serverOK||!pend.len
 let pd=null;
 function padLL(e){const map=SF().map,r=$('kmap').getBoundingClientRect();const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX-r.left,e.clientY-r.top));return [q.getLat(),q.getLng()]}
 pad.addEventListener('pointerdown',e=>{e.preventDefault();try{pad.setPointerCapture(e.pointerId)}catch(_){}pd={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false}});
-pad.addEventListener('pointermove',e=>{if(!pd)return;const dx=e.clientX-pd.x,dy=e.clientY-pd.y;if(!pd.moved&&Math.hypot(e.clientX-pd.x0,e.clientY-pd.y0)<8)return;pd.moved=true;follow=false;SF().map.panBy(-dx,-dy);pd.x=e.clientX;pd.y=e.clientY});
-pad.addEventListener('pointerup',e=>{if(pd&&!pd.moved&&SF().map)addPt(padLL(e));pd=null});
+pad.addEventListener('pointermove',e=>{if(!pd)return;const dx=e.clientX-pd.x,dy=e.clientY-pd.y;if(!pd.moved&&Math.hypot(e.clientX-pd.x0,e.clientY-pd.y0)<8)return;pd.moved=true;follow=false;
+  if(dragMove&&dpts.length){const a=padLL({clientX:pd.x,clientY:pd.y}),b=padLL(e);dpts=dpts.map(p=>[R6(p[0]+b[0]-a[0]),R6(p[1]+b[1]-a[1])]);drawDraft()}else SF().map.panBy(-dx,-dy);pd.x=e.clientX;pd.y=e.clientY});
+pad.addEventListener('pointerup',e=>{if(pd&&!pd.moved&&SF().map&&!dragMove)addPt(padLL(e));pd=null});
 pad.addEventListener('pointercancel',()=>{pd=null});
 pad.addEventListener('wheel',e=>{const map=SF().map;if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});
 
 /* ---- 저장된 구조물: 지도 표시·보기·지우기 ---- */
 let robj=[],cur=null;
-function all(){return structs.map(x=>Object.assign({},x,{mine:false})).concat(pend.map(x=>Object.assign({},x,{mine:true})))}
+function all(){return structs.map(x=>Object.assign({},x,{mine:false})).concat(pend.map(x=>Object.assign({},x,{mine:true}))).filter(x=>!editing||(editing.mine?x.id!==editing.id:x.no!==editing.no))}
 function render(){const k=K(),map=SF().map;robj.forEach(o=>o.setMap(null));robj=[];if(!k||!map)return;
   for(const r of all()){if(!r.pts||!r.pts.length)continue;const path=r.pts.map(p=>new k.LatLng(p[0],p[1]));let o=null;
     if(r.shape==='선')o=new k.Polyline({path,strokeWeight:4,strokeColor:'#e8590c',strokeOpacity:.9,strokeStyle:r.mine?'shortdash':'solid'});
@@ -105,6 +108,10 @@ function card(r){cur=r;$('fCTitle').textContent=r.kind+' ('+SHAPE_NAME[r.shape]+
   $('fCMeta').textContent=(r.by?'추가한 사람 '+r.by+' · ':'')+when(r.t)+(measureTxt(r.shape,r.pts)?' · '+measureTxt(r.shape,r.pts):'')+(r.mine?' · 아직 이 기기에만 있어요':'');
   $('fCard').hidden=false}
 $('fCClose').addEventListener('click',()=>{$('fCard').hidden=true});
+$('fCEdit').addEventListener('click',()=>{if(!cur)return;const r=cur;setMode(true,true);editing=r;dpts=r.pts.map(p=>p.slice());
+  document.querySelectorAll('input[name="fShape"]').forEach(x=>{x.checked=x.value===r.shape});$('fDrag').hidden=false;dragMove=true;$('fDrag').setAttribute('aria-pressed','true');
+  $('fKind').value=r.kind;$('fText').value=r.text||'';$('fCard').hidden=true;drawDraft();render();toast('끌어서 옮기거나, ✥를 끄고 ↶·톡톡으로 꼭짓점을 고치세요')});
+$('fDrag').addEventListener('click',()=>{dragMove=!dragMove;$('fDrag').setAttribute('aria-pressed',dragMove?'true':'false');info()});
 $('fCDel').addEventListener('click',async()=>{if(!cur)return;if(!confirm(cur.kind+'을(를) 지울까요?'+(cur.mine?'':' 모두의 지도에서 지워져요.')))return;
   if(cur.mine){pend=pend.filter(x=>x.id!==cur.id);savePend()}
   else{const api=SFI();const by=(api&&api.name())||(prompt('이름을 적어 주세요')||'').trim();if(!by)return;try{await api.api({action:'sdel',no:cur.no,by});await api.reload()}catch(e){toast('못 지웠어요: '+e.message);return}}
@@ -113,7 +120,7 @@ $('fCDel').addEventListener('click',async()=>{if(!cur)return;if(!confirm(cur.kin
 window.SFF={setStructs(a){serverOK=Array.isArray(a);structs=serverOK?a:[];render();flush()}};
 
 /* ---- 현장 모드 켜고 끄기 ---- */
-function setMode(on){mode=on;$('fBtn').setAttribute('aria-pressed',on?'true':'false');drawing(on);$('fForm').hidden=true;
+function setMode(on,keep){mode=on;if(!keep){editing=null;dragMove=false;$('fDrag').hidden=true;$('fDrag').setAttribute('aria-pressed','false')}$('fBtn').setAttribute('aria-pressed',on?'true':'false');drawing(on);$('fForm').hidden=true;
   if(on){locOn();['isBox','isCard','isSheet','fCard'].forEach(i=>{if($(i))$(i).hidden=true});toast('내 위치로 가요. 지도를 톡 눌러 점을 찍으세요')}
   else{locOff();dpts=[];if(SFI())SFI().micStop()}drawDraft()}
 $('fBtn').addEventListener('click',()=>setMode(!mode));

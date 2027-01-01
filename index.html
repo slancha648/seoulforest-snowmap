@@ -8,7 +8,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-#kmap{width:100%;height:min(70vh,620px)}
+#kmap{width:100%;height:max(380px,min(calc(100svh - 96px),900px))}
+header.band{padding-top:10px}
+header.band h1{font-size:clamp(22px,5vw,32px);margin:0 0 6px}
+.mwrap.full{position:fixed;inset:0;z-index:1000;background:#fff}
+.mwrap.full #kmap{height:100svh}
+#fsBtn{position:absolute;left:8px;top:8px;z-index:19;font:700 18px/1 inherit;width:44px;height:44px;border-radius:10px;border:1px solid #868e96;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#gedit{position:absolute;inset:0;z-index:7;touch-action:none;cursor:move}
+#gedit.tap{cursor:crosshair}
+#gbar{position:absolute;left:8px;right:8px;top:8px;z-index:22;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border-radius:10px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.3);font-size:14px}
+#gbar[hidden],#gedit[hidden]{display:none}
+#gInfo{flex:1 1 100%;font-weight:600}
+#gbar button{min-height:42px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
+#gbar button.primary{background:#e8251a;color:#fff;border-color:#e8251a}
 #lockBtn{position:absolute;right:8px;bottom:28px;z-index:20;font:600 15px/1 inherit;padding:10px 12px;border-radius:8px;border:1px solid #868e96;background:#fff;color:#212529;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
 #lockBtn[aria-pressed="true"]{background:#212529;color:#fff;border-color:#212529}
 .mbtns{position:absolute;left:8px;bottom:28px;z-index:20;display:flex;gap:6px}
@@ -22,6 +34,7 @@
 #fMiniInfo{flex:1 1 100%;font-weight:600}
 #fmini button{min-height:42px;font-size:15px;border-radius:8px;border:1px solid #adb5bd;background:#f8f9fa;padding:0 10px}
 #fmini button.primary{background:#1864ab;color:#fff;border-color:#1864ab}
+#fmini button[aria-pressed="true"]{background:#e8590c;color:#fff;border-color:#e8590c}
 .fseg{display:inline-flex;flex:none;border:1px solid #1864ab;border-radius:8px;overflow:hidden;white-space:nowrap}
 .fseg label{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;white-space:nowrap;position:relative;font-weight:700;color:#1864ab;cursor:pointer}
 .fseg input{position:absolute;opacity:0;pointer-events:none}
@@ -175,13 +188,15 @@ body.drawing .glab{pointer-events:none}
 <body>
 <header class="band">
  <div class="wrap">
-  <h1>서울숲 지도</h1>
-  <p class="sub">지도에서 정원을 누르면 바로 코멘트 칸이 떠요. 칸 안의 정원 정보를 펼치면 수목·시설·관수시설 현황을 적을 수 있어요. 한 줄 쓴 뒤 Enter, 필요하면 <b>✏️ 그려서 보여주기</b>로 지도에 대충 그려 주세요. 다 끝나면 <b>코멘트 모아서 복사</b> 후 대화창에 붙여 넣으면 돼요. <b>산책로(검토용)</b>를 켜면 지도 색으로 자동으로 딴 산책로가 청록색으로 보여요. 점선은 광장·무대 같은 넓은 면, 회색 점선은 산책로와 잔디로 떨어진 포장면이라 산책로에서 뺀 곳이에요. 보라색은 보행가교·중앙연못 다리예요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요.<span id="qNote" hidden> 빨간 원은 프로그램이 스스로 검사해서 찾은 의심 지점이에요.</span></p>
+  <h1>서울숲 지도</h1><p id="qNote" class="sub" hidden>빨간 원은 프로그램이 스스로 검사해서 찾은 의심 지점이에요.</p>
   <div class="top solo">
    <div>
     <div class="mapbox">
      <div class="mwrap">
       <div id="kmap"></div>
+      <button type="button" id="fsBtn" aria-label="지도 크게 보기" title="지도를 화면 가득 크게">⛶</button>
+      <div id="gedit" role="application" aria-label="모양 고치기 영역" hidden></div>
+      <div id="gbar" hidden><span id="gInfo"></span><button type="button" id="gUndo" aria-label="점 하나 취소">↶</button><button type="button" id="gOk" class="primary">✓ 완료</button><button type="button" id="gCancel">취소</button></div>
       <div class="mbtns">
        <button type="button" id="isBtn" class="mbtn red" title="정비할 곳 사진을 찍어 올려요. 모두에게 보이고, 해결하면 사라져요">📷 사진</button>
        <button type="button" id="isListBtn" class="mbtn" title="남은 문제 목록·해결 내역" aria-label="남은 문제 목록">📋 <span id="isCnt">0</span></button>
@@ -191,7 +206,7 @@ body.drawing .glab{pointer-events:none}
       <div id="fmini" hidden>
        <span id="fMiniInfo">지도를 톡 눌러 점을 찍으세요</span>
        <div class="fseg" role="radiogroup" aria-label="모양"><label><input type="radio" name="fShape" value="점">점</label><label><input type="radio" name="fShape" value="선" checked>선</label><label><input type="radio" name="fShape" value="면">구역</label></div>
-       <button type="button" id="fHere" title="지금 내 위치에 점 찍기">📍 여기</button><button type="button" id="fMUndo" aria-label="점 하나 취소">↶</button><button type="button" id="fMOk" class="primary">✓ 확인</button><button type="button" id="fMEnd" aria-label="현장 모드 끝내기">끝</button>
+       <button type="button" id="fDrag" aria-pressed="false" hidden title="켜면 지도를 끌 때 그린 모양이 통째로 따라와요">✥ 끌어 옮기기</button><button type="button" id="fHere" title="지금 내 위치에 점 찍기">📍 여기</button><button type="button" id="fMUndo" aria-label="점 하나 취소">↶</button><button type="button" id="fMOk" class="primary">✓ 확인</button><button type="button" id="fMEnd" aria-label="현장 모드 끝내기">끝</button>
        <span id="fGps" class="fnote"></span>
       </div>
       <div id="fForm" class="sheet blue" hidden>
@@ -203,7 +218,7 @@ body.drawing .glab{pointer-events:none}
       <div id="fCard" class="sheet blue" hidden>
        <div class="frow"><b id="fCTitle">구조물</b><button type="button" id="fCClose" class="x" aria-label="닫기">✕</button></div>
        <p id="fCText" style="margin:4px 0;font-weight:600"></p><p id="fCMeta" class="fnote"></p>
-       <div class="frow"><button type="button" id="fCDel">지우기</button></div></div>
+       <div class="frow"><button type="button" id="fCEdit" class="primary">✏️ 옮기기·모양 고치기</button><button type="button" id="fCDel">지우기</button></div></div>
       <div id="isCross" hidden></div>
       <div id="isBox" class="sheet" hidden>
        <div class="frow"><b>📷 정비할 곳 올리기</b></div>
@@ -252,7 +267,10 @@ body.drawing .glab{pointer-events:none}
        <p class="penhint" id="penHint" hidden>지도 위를 눌러 점을 찍거나 끌어서 선을 그리세요. 잘못 찍으면 ↶ 점 하나 취소.</p>
        <div class="ctools">
         <button type="button" id="cSave" class="primary">저장</button>
-        <button type="button" id="cPen" aria-pressed="false">✏️ 그려서 보여주기</button>
+        <button type="button" id="cMove" title="끌어서 통째로 옮겨요">✥ 옮기기</button>
+        <button type="button" id="cShape" title="지도를 톡톡 눌러 꼭짓점을 찍으면 그 모양으로 바뀌어요">✏️ 모양 새로 그리기</button>
+        <button type="button" id="cGeoReset" hidden>원래 모양으로</button>
+        <button type="button" id="cPen" aria-pressed="false">🖊 메모 그림</button>
         <button type="button" id="cUndo" hidden>↶ 점 하나 취소</button>
         <button type="button" id="cDel">지우기</button>
         <button type="button" id="cClose" aria-label="닫기">✕</button>
@@ -410,7 +428,10 @@ body.drawing .glab{pointer-events:none}
    <li><b>🔓 잠금</b>: 켜면 지도 이동·확대만 되고 정원이 눌리지 않아요. 현장에서 볼 때 편해요.</li>
    <li><b>📷 사진</b>: 정비할 곳을 찍고 글이나 🎤 말로 내용을 적으면 그 자리에 핀이 서요. 모두 보고, 해결한 사람이 ✅ 완료를 누르면 사라져요. 📋는 남은 목록과 해결 내역이에요.</li>
    <li><b>📍 현장</b>: 내 위치로 간 뒤 지도를 톡톡 눌러 점·선·구역을 그리고, ✓ 확인을 눌러 종류와 내용을 적으면 구조물로 저장돼요.</li>
-   <li><b>코멘트</b>: 정원이나 길을 눌러 고칠 점을 적고 '코멘트·정원 정보 모아서 복사'로 한 번에 보내 주세요. 반영되면 저절로 지워져요.</li>
+   <li><b>코멘트</b>: 정원이나 길을 눌러 고칠 점을 적고 '코멘트·정원 정보 모아서 복사'로 한 번에 보내 주세요. 반영되면 저절로 지워져요. 칸 안의 정원 정보를 펼치면 수목·시설·관수시설 현황도 적을 수 있어요.</li>
+   <li><b>모양 고치기</b>: 정원·데크·길을 누른 뒤 ✥ 옮기기(끌어서 옮김)나 ✏️ 모양 새로 그리기(톡톡 눌러 꼭짓점)를 쓰면 바로 그 모양으로 보여요. 저장 후 모아서 복사로 보내면 모두에게 반영해요.</li>
+   <li><b>⛶ 크게 보기</b>: 지도를 화면 가득 키워요. 카카오 지도는 가장 크게 확대한 단계가 정해져 있어 그보다 더 확대는 안 돼요.</li>
+   <li><b>산책로(검토용)</b>: 켜면 지도 색으로 딴 산책로가 청록색으로 보여요. 점선은 광장·무대 같은 넓은 면이에요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요.</li>
   </ul>
   <h2>위치 정확도</h2>
   <ul class="rules">

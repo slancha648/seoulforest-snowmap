@@ -83,7 +83,8 @@ function drawMap(){
     const lay=s.z?'uOn':(s.dk||s.br)?'dOn':'wOn';   // 데크·다리와 이름 확인 구역은 산책로와 따로 켜고 끔
     if(!($(lay)&&$(lay).checked)&&csel!==s)continue;
     const on=csel===s,c=s.z?'#868e96':s.sep?'#868e96':s.dk?'#a5662b':s.br?'#5f3dc4':s.wide?'#0b7285':'#0c8599';
-    const o=new k.Polygon({path:s.rings.map(r=>r.map(LL)),strokeWeight:on?3:(s.sep||s.z?2:1),strokeColor:on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide||s.sep||s.z?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.sep?.08:s.z?.1:s.wide?.12:.32),zIndex:0});
+    const eg=geoOf(s);   // 이 기기에서 옮기거나 새로 그린 모양
+    const o=new k.Polygon({path:(eg||s.rings).map(r=>r.map(LL)),strokeWeight:eg?3:on?3:(s.sep||s.z?2:1),strokeColor:eg?'#e8251a':on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide||s.sep||s.z?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.sep?.08:s.z?.1:s.wide?.12:.32),zIndex:0});
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
     if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.z?s.name:s.no+(s.br||s.dk?' '+s.name:'')+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;openC(s)});
       const lo=new k.CustomOverlay({position:LL(s.label),content:d,xAnchor:.5,yAnchor:.5,zIndex:2});lo.setMap(map);objs.push(lo)}
@@ -98,9 +99,9 @@ function drawMap(){
     const gd=s.kind==='정원';
     if(cur&&!gd&&s.pri!==cur)continue;
     if(gd&&$('gOn')&&!$('gOn').checked&&!(sel&&sel.id===s.id))continue;
-    const on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=gd&&s.parts?s.parts.map(r=>r.map(LL)):s.path.map(LL);let o;
+    const eg=gd?geoOf(s):null,on=sel&&sel.id===s.id,c=gd?gcol(s):HEX[s.pri],path=eg?eg.map(r=>r.map(LL)):gd&&s.parts?s.parts.map(r=>r.map(LL)):s.path.map(LL);let o;
     const unsure=gd&&/위치 확인 필요/.test(s.memo);   // 자리가 확실하지 않은 정원은 점선·옅은 색
-    if(gd)o=new k.Polygon({path,strokeWeight:on?4:(unsure?3:2),strokeColor:c,strokeOpacity:1,strokeStyle:unsure&&!on?'shortdash':'solid',fillColor:c,fillOpacity:OUTL?0:(on?.65:unsure?.22:.5)});
+    if(gd)o=new k.Polygon({path,strokeWeight:eg?4:on?4:(unsure?3:2),strokeColor:eg?'#e8251a':c,strokeOpacity:1,strokeStyle:unsure&&!on?'shortdash':'solid',fillColor:c,fillOpacity:OUTL?0:(on?.65:unsure?.22:.5)});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
     else o=new k.Polygon({path,strokeWeight:on?4:3,strokeColor:c,strokeOpacity:.9,strokeStyle:on?'solid':'dash',fillColor:c,fillOpacity:on?.3:.15});
     o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
@@ -195,8 +196,9 @@ for(const k in cmt){const v=cmt[k];if(typeof v==='string')cmt[k]={t:v,sk:[]};els
 const APPLIED={1:'2026-12-31T01:45:00Z',2:'2026-12-30T11:41:00Z',3:'2026-12-31T05:25:00Z',5:'2026-12-30T04:19:00Z',6:'2026-12-30T10:57:00Z',7:'2026-12-30T04:19:00Z',8:'2026-12-30T11:41:00Z',9:'2026-12-30T11:41:00Z',10:'2026-12-30T11:41:00Z',11:'2026-12-30T11:41:00Z',12:'2026-12-30T10:44:00Z',13:'2026-12-30T04:19:00Z',14:'2026-12-30T11:50:00Z',15:'2026-12-30T10:57:00Z',16:'2026-12-30T10:57:00Z',17:'2026-12-30T10:57:00Z',18:'2026-12-30T10:44:00Z',19:'2026-12-31T00:45:00Z',20:'2026-12-31T00:45:00Z',21:'2026-12-30T11:58:00Z',22:'2026-12-30T10:44:00Z',23:'2026-12-30T11:50:00Z',24:'2026-12-30T11:50:00Z',25:'2026-12-31T05:40:00Z',26:'2026-12-31T05:40:00Z',27:'2026-12-31T05:40:00Z',28:'2026-12-31T02:30:00Z',29:'2026-12-30T11:15:00Z',30:'2026-12-30T11:41:00Z',31:'2026-12-30T10:57:00Z',32:'2026-12-30T10:44:00Z',33:'2026-12-30T10:44:00Z',34:'2026-12-30T11:15:00Z',35:'2026-12-30T11:58:00Z',36:'2026-12-31T05:25:00Z',37:'2026-12-30T10:44:00Z',38:'2026-12-30T11:58:00Z',39:'2026-12-30T02:04:00Z',40:'2026-12-31T05:25:00Z',42:'2026-12-30T11:58:00Z',43:'2026-12-30T04:19:00Z',44:'2026-12-30T11:58:00Z',45:'2026-12-30T04:19:00Z',46:'2026-12-30T02:04:00Z',47:'2026-12-30T02:04:00Z',48:'2026-12-30T11:15:00Z',49:'2026-12-30T10:28:00Z',50:'2026-12-30T02:04:00Z',51:'2026-12-30T10:57:00Z',52:'2026-12-30T10:28:00Z',53:'2026-12-30T10:57:00Z',54:'2026-12-30T10:44:00Z',55:'2026-12-30T10:57:00Z',56:'2026-12-30T10:44:00Z',58:'2026-12-30T10:28:00Z',59:'2026-12-30T02:04:00Z',60:'2026-12-30T11:50:00Z',61:'2026-12-30T11:50:00Z',63:'2026-12-30T10:57:00Z',64:'2026-12-30T11:50:00Z',65:'2026-12-30T10:57:00Z',66:'2026-12-30T11:50:00Z',67:'2026-12-31T02:30:00Z'};
 let cGone=0;for(const k in cmt){const a=APPLIED[parseInt(k)];if(a&&(cmt[k].at||0)<Date.parse(a)){delete cmt[k];cGone++}}
 if(cGone)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}
-const ckey=s=>s.no+'|'+s.name;let csel=null,csk=[],live=null,stroke=null;
-const ctxt=s=>{const v=cmt[ckey(s)];if(!v)return'';const ot=optTxt(v.o);return (ot?ot+(v.t?' ':''):'')+v.t+(v.sk.length?(v.t?' ':'')+'(그림 '+v.sk.length+')':'')};
+const ckey=s=>s.no+'|'+s.name;let csel=null,csk=[],live=null,stroke=null,cgeo=null;
+const geoOf=s=>{if(csel===s&&cgeo)return cgeo;const v=cmt[ckey(s)];return v&&v.g?v.g:null};
+const ctxt=s=>{const v=cmt[ckey(s)];if(!v)return'';const ot=optTxt(v.o);return (ot?ot+(v.t?' ':''):'')+v.t+(v.sk.length?(v.t?' ':'')+'(그림 '+v.sk.length+')':'')+(v.g?' (모양 바꿈)':'')};
 function cStore(){try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}giCount()}
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,1800)}
 const OPT={k:['이동','변 맞춤','크기','자르기','새로 그림'],m:['도착점','기준선','경계 꼭짓점','삭제 위치'],p:['북쪽 끝','남쪽 끝','동쪽 끝','서쪽 끝','북쪽 변','남쪽 변','동쪽 변','서쪽 변'],a:['점까지 딱','조금(약 5m)','많이(약 20m)','반으로','80%']};
@@ -210,7 +212,7 @@ for(const g of ['k','m','p','a']){const box=$('ch'+g.toUpperCase());for(const v 
 $('cAmt').addEventListener('input',()=>{copt.a=$('cAmt').value.trim();chipSync()});
 $('cAmt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveC()}else if(e.key==='Escape')closeC()});
 function curOpt(){const o={};for(const g of ['k','m','p','a'])if(copt[g])o[g]=copt[g];if(!(o.m==='도착점'||o.m==='기준선'))delete o.p;return o}
-function keepCur(){if(!csel)return;const k=ckey(csel),t=$('cText').value.trim(),o=curOpt(),ho=Object.keys(o).length>0;if(t||csk.length||ho){const old=cmt[k],n={t,sk:csk.map(x=>x.slice())};if(ho)n.o=o;n.at=(old&&old.t===n.t&&JSON.stringify(old.sk)===JSON.stringify(n.sk)&&JSON.stringify(old.o||{})===JSON.stringify(o))?(old.at||0):Date.now();cmt[k]=n}else delete cmt[k];cStore()}
+function keepCur(){if(!csel)return;const k=ckey(csel),t=$('cText').value.trim(),o=curOpt(),ho=Object.keys(o).length>0;if(t||csk.length||ho||cgeo){const old=cmt[k],n={t,sk:csk.map(x=>x.slice())};if(ho)n.o=o;if(cgeo)n.g=cgeo.map(r=>r.map(p=>[+p[0].toFixed(7),+p[1].toFixed(7)]));n.at=(old&&old.t===n.t&&JSON.stringify(old.sk)===JSON.stringify(n.sk)&&JSON.stringify(old.o||{})===JSON.stringify(o)&&JSON.stringify(old.g||null)===JSON.stringify(n.g||null))?(old.at||0):Date.now();cmt[k]=n}else delete cmt[k];cStore()}
 // 정원 정보: 모두에게 보이는 것은 정원정보.json, 이 기기에서 고친 것은 GIL(복사해서 보내면 반영)
 const giOf=s=>GIL[s.no]||GI[s.no]||{};
 function giCount(){if($('cCount'))$('cCount').textContent=(typeof cmt==='object'&&cmt?Object.keys(cmt).length:0)+Object.keys(GIL).length}
@@ -221,18 +223,43 @@ function giSave(){if(!csel)return;const n={};GIF.forEach(([k,id])=>{const t=$(id
   try{localStorage.setItem(GIKEY,JSON.stringify(GIL))}catch(e){}giCount();
   $('giSum').textContent=GIL[csel.no]?'(이 기기에서 고침, 아직 공유 전)':'';$('giMsg').textContent=same?'바뀐 내용이 없어요.':'이 기기에 저장했어요. 아래 "모아서 복사"로 보내면 모두에게 보이게 반영해요.';toast(same?'바뀐 내용 없음':'정보를 저장했어요')}
 $('giSave').addEventListener('click',giSave);
-function openC(s){if(csel&&csel!==s)keepCur();penOff();csel=s;sel=s;const v=cmt[ckey(s)];csk=v?v.sk.map(x=>x.slice()):[];copt=Object.assign({},v&&v.o||{});
+function openC(s){if(csel&&csel!==s)keepCur();penOff();gOff();csel=s;sel=s;const v=cmt[ckey(s)];csk=v?v.sk.map(x=>x.slice()):[];cgeo=v&&v.g?v.g.map(r=>r.map(p=>p.slice())):null;$('cGeoReset').hidden=!cgeo;copt=Object.assign({},v&&v.o||{});
   giFill(s);$('cName').innerHTML=esc(s.no+'. '+s.name)+'<small>'+esc(gcat(s))+' · 면적 '+fmt(s,measure(s))+'</small>';$('cText').value=v?v.t:'';$('cAmt').value='';chipSync();$('cbox').hidden=false;drawMap();
   const r=$('kmap').getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)$('kmap').scrollIntoView({block:'start'});setTimeout(()=>$('cText').focus({preventScroll:true}),30)}
-function closeC(){penOff();copt={};csel=null;sel=null;csk=[];$('cbox').hidden=true;drawMap();renderLists()}
+function closeC(){penOff();gOff();copt={};csel=null;sel=null;csk=[];cgeo=null;$('cbox').hidden=true;drawMap();renderLists()}
 function saveC(){if(!csel)return;keepCur();const n=csel.name,has=!!cmt[ckey(csel)];$('cMsg').textContent=has?n+' 코멘트를 저장했어요.':n+' 코멘트를 지웠어요.';toast(has?'저장했어요':'지웠어요');closeC()}
 $('cSave').addEventListener('click',saveC);
 $('cText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();saveC()}else if(e.key==='Escape')closeC()});
-$('cDel').addEventListener('click',()=>{if(!csel)return;$('cText').value='';csk=[];copt={};saveC()});
+$('cDel').addEventListener('click',()=>{if(!csel)return;$('cText').value='';csk=[];copt={};cgeo=null;saveC()});
 $('cClose').addEventListener('click',()=>{keepCur();closeC()});
+/* ---- 모양 고치기: ✥ 옮기기(끌기) · ✏️ 모양 새로 그리기(톡톡 꼭짓점) ---- */
+let gmode=null,gbase=null,gprev=null,gpts=[],gd0=null,graf=0;
+const baseGeo=s=>s.rings?s.rings.map(r=>r.map(p=>p.slice())):s.parts?s.parts.map(r=>r.map(p=>p.slice())):[s.path.map(p=>p.slice())];
+function gInfo(){$('gInfo').textContent=gmode==='move'?'손가락으로 끌어 옮기세요. 확대·축소는 오른쪽 +/- 버튼':(gpts.length?'꼭짓점 '+gpts.length+'개'+(gpts.length<3?' · 3개 이상 찍어 주세요':' · 다 찍었으면 ✓ 완료'):'지도를 톡톡 눌러 새 모양의 꼭짓점을 차례로 찍으세요 (끌면 지도 이동)');$('gUndo').hidden=gmode==='move'}
+function gOn(m){if(!map||!csel||LOCK)return;penOff();gmode=m;gprev=cgeo;gbase=cgeo?cgeo.map(r=>r.map(p=>p.slice())):baseGeo(csel);gpts=[];if(m==='move')cgeo=gbase.map(r=>r.map(p=>p.slice()));
+  $('cbox').hidden=true;$('gedit').hidden=false;$('gedit').classList.toggle('tap',m==='shape');$('gbar').hidden=false;gInfo();drawMap()}
+function gEnd(){gmode=null;gd0=null;$('gedit').hidden=true;$('gbar').hidden=true;if(csel)$('cbox').hidden=false;$('cGeoReset').hidden=!cgeo;drawMap()}
+function gOff(){if(!gmode)return;cgeo=gprev;gEnd()}
+$('cMove').addEventListener('click',()=>gOn('move'));
+$('cShape').addEventListener('click',()=>gOn('shape'));
+$('cGeoReset').addEventListener('click',()=>{cgeo=null;$('cGeoReset').hidden=true;drawMap();toast('원래 모양으로 돌렸어요. 저장을 눌러야 남아요')});
+$('gUndo').addEventListener('click',()=>{gpts.pop();cgeo=gpts.length?[gpts.slice()]:null;gInfo();drawMap()});
+$('gCancel').addEventListener('click',gOff);
+$('gOk').addEventListener('click',()=>{if(gmode==='shape'&&gpts.length<3){toast('꼭짓점을 3개 이상 찍어 주세요');return}
+  const m=gmode;if(m==='shape')cgeo=[gpts.slice()];copt.k=m==='move'?'이동':'새로 그림';chipSync();gEnd();toast(m==='move'?'옮긴 자리로 보여요. 저장을 눌러 남기세요':'새 모양으로 보여요. 저장을 눌러 남기세요')});
+const ge=$('gedit');
+ge.addEventListener('pointerdown',e=>{if(!map)return;e.preventDefault();try{ge.setPointerCapture(e.pointerId)}catch(_){}gd0={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,ll:ptLL(e),moved:false,geo:(cgeo||gbase).map(r=>r.map(p=>p.slice()))}});
+ge.addEventListener('pointermove',e=>{if(!gd0)return;if(!gd0.moved&&Math.hypot(e.clientX-gd0.x0,e.clientY-gd0.y0)<6)return;gd0.moved=true;
+  if(gmode==='move'){const q=ptLL(e),dla=q[0]-gd0.ll[0],dln=q[1]-gd0.ll[1];cgeo=gd0.geo.map(r=>r.map(p=>[p[0]+dla,p[1]+dln]));if(!graf)graf=requestAnimationFrame(()=>{graf=0;drawMap()})}
+  else{map.panBy(-(e.clientX-gd0.x),-(e.clientY-gd0.y));gd0.x=e.clientX;gd0.y=e.clientY}});
+ge.addEventListener('pointerup',e=>{if(gd0&&!gd0.moved&&gmode==='shape'){gpts.push(ptLL(e));cgeo=[gpts.slice()];gInfo();drawMap()}gd0=null});
+ge.addEventListener('pointercancel',()=>{gd0=null});
+ge.addEventListener('wheel',e=>{if(!map)return;e.preventDefault();map.setLevel(map.getLevel()+(e.deltaY>0?1:-1),{animate:true})},{passive:false});
+/* ⛶ 크게 보기: 지도를 화면 가득 */
+$('fsBtn').addEventListener('click',()=>{const w=document.querySelector('.mwrap');const on=!w.classList.contains('full');w.classList.toggle('full',on);$('fsBtn').textContent=on?'✕':'⛶';$('fsBtn').setAttribute('aria-label',on?'크게 보기 끝':'지도 크게 보기');document.body.style.overflow=on?'hidden':'';if(map){const c=map.getCenter();setTimeout(()=>{map.relayout();map.setCenter(c)},50)}});
 /* 펜: 지도 위에 손으로 그리기 */
-function penOn(){if(!map||!csel)return;$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='✏️ 그리기 끝';$('cUndo').hidden=false;map.setDraggable(false)}
-function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='✏️ 그려서 보여주기';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
+function penOn(){if(!map||!csel)return;$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='🖊 그리기 끝';$('cUndo').hidden=false;map.setDraggable(false)}
+function penOff(){if($('pen').hidden)return;$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='🖊 메모 그림';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
 $('cPen').addEventListener('click',()=>{if(LOCK)return;$('pen').hidden?penOn():penOff()});
 $('cUndo').addEventListener('click',()=>{if(csk.length){csk.pop();drawMap()}});
 let lastTap=null;
@@ -258,7 +285,7 @@ $('cCopy').addEventListener('click',async()=>{keepCur();const g=shapes.filter(s=
   const ik=Object.keys(GIL).sort((a,b)=>(parseFloat(a)||0)-(parseFloat(b)||0));
   if(!keys.length&&!ik.length){$('cMsg').textContent='아직 남긴 코멘트나 정원 정보가 없어요. 지도에서 정원을 눌러 주세요.';return}
   const f=p=>p[0].toFixed(6)+','+p[1].toFixed(6);const lines=[];
-  keys.forEach(k=>{const v=cmt[k];const ot=optTxt(v.o);lines.push(k.replace('|','. ')+': '+([ot,v.t].filter(Boolean).join(' ')||'(그림만)'));(v.sk||[]).forEach((l,i)=>lines.push('   그림'+(i+1)+': '+l.map(f).join(' ')))});
+  keys.forEach(k=>{const v=cmt[k];const ot=optTxt(v.o);lines.push(k.replace('|','. ')+': '+([ot,v.t].filter(Boolean).join(' ')||(v.g?'(모양 바꿈)':'(그림만)')));(v.sk||[]).forEach((l,i)=>lines.push('   그림'+(i+1)+': '+l.map(f).join(' ')));(v.g||[]).forEach((r,i)=>lines.push('   새 모양'+(v.g.length>1?i+1:'')+': '+r.map(f).join(' ')))});
   let txt=keys.length?'서울숲 정원 코멘트 ('+keys.length+'곳)\n'+lines.join('\n'):'';
   if(ik.length){const nm=new Map(g.map(s=>[String(s.no),s.name]));const il=[];ik.forEach(k=>{const v=GIL[k];il.push(k+'. '+(nm.get(String(k))||''));GIF.forEach(([f2,,lb])=>{if(v[f2])il.push('   '+lb+': '+v[f2].replace(/\n/g,' / '))})});
     txt+=(txt?'\n\n':'')+'서울숲 정원 정보 ('+ik.length+'곳)\n'+il.join('\n')}
