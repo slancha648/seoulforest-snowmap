@@ -239,7 +239,7 @@ const baseGeo=s=>s.rings?s.rings.map(r=>r.map(p=>p.slice())):s.parts?s.parts.map
 function gInfo(){if(gmode==='vert'){$('gInfo').textContent='흰 점을 끌어 꼭짓점을 옮기세요. 변 가운데 작은 점을 끌면 꼭짓점이 늘고, 흰 점을 두 번 톡톡 누르면 지워져요';$('gUndo').hidden=!ghist.length;return}
   $('gInfo').textContent=gmode==='move'?'손가락으로 끌어 옮기세요. 확대·축소는 오른쪽 +/- 버튼':(gpts.length?'꼭짓점 '+gpts.length+'개'+(gpts.length<3?' · 3개 이상 찍어 주세요':' · 다 찍었으면 ✓ 완료'):'지도를 톡톡 눌러 새 모양의 꼭짓점을 차례로 찍으세요 (끌면 지도 이동)');$('gUndo').hidden=gmode==='move'}
 function gOn(m){if(!map||!csel||LOCK)return;penOff();gmode=m;gprev=cgeo;gbase=cgeo?cgeo.map(r=>r.map(p=>p.slice())):baseGeo(csel);gpts=[];ghist=[];gtap=null;if(m==='move'||m==='vert')cgeo=gbase.map(r=>r.map(p=>p.slice()));
-  if(m==='vert'){const b=new kakao.maps.LatLngBounds();gbase.forEach(r=>r.forEach(p=>b.extend(new kakao.maps.LatLng(p[0],p[1]))));map.setBounds(b,80,40,60,40)}   // 꼭짓점을 잡기 쉽게 정원에 맞춰 확대
+  if(m==='vert'){const b=new kakao.maps.LatLngBounds();gbase.forEach(r=>r.forEach(p=>b.extend(new kakao.maps.LatLng(p[0],p[1]))));map.setBounds(b,70,20,70,20)}   // 꼭짓점을 잡기 쉽게 정원에 맞춰 확대
   $('cbox').hidden=true;$('gedit').hidden=false;$('gedit').classList.toggle('tap',m==='shape');$('gbar').hidden=false;gInfo();drawMap()}
 function gEnd(){gmode=null;hobjs.forEach(o=>o.setMap(null));hobjs=[];gd0=null;$('gedit').hidden=true;$('gbar').hidden=true;if(csel)$('cbox').hidden=false;$('cGeoReset').hidden=!cgeo;drawMap()}
 function gOff(){if(!gmode)return;cgeo=gprev;gEnd()}
