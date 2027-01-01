@@ -287,7 +287,7 @@ let lastTap=null;
 function cpt(e){const el=$('kmap'),r=el.getBoundingClientRect(),W=el.offsetWidth,H=el.offsetHeight;return {x:W/2+(e.clientX-(r.left+r.width/2))/XZ,y:H/2+(e.clientY-(r.top+r.height/2))/XZ}}
 function ptLL(e){const c=cpt(e);const q=map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(c.x,c.y));return [q.getLat(),q.getLng()]}
 /* 화면 맞추기 규칙(R30): 자동으로 맞출 때 절대 축소하지 않고 돋보기도 풀지 않는다. lv 지금 단계, xz 돋보기, w·h 도형이 지금 보이는 크기(px), aw·ah 쓸 수 있는 크기 */
-function fitLevel(lv,xz,w,h,aw,ah){while(lv>1&&w*2<=aw&&h*2<=ah){lv--;w*=2;h*=2}if(lv<=1&&w<aw*.5&&h<ah*.5)xz=Math.min(4,xz*Math.min(aw/w,ah/h));return [lv,Math.round(xz*10)/10]}
+function fitLevel(lv,xz,w,h,aw,ah){while(lv>1&&w*2<=aw&&h*2<=ah){lv--;w*=2;h*=2}if(lv<=1&&w<aw*.5&&h<ah*.5)xz=Math.max(xz,Math.min(2,xz*Math.min(aw/w,ah/h)));return [lv,Math.round(xz*10)/10]}
 function viewFit(pts){if(!map||!pts.length)return;const el=$('kmap'),W=el.offsetWidth,H=el.offsetHeight,P=pts.map(llPt);
   const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   const [lv,xz]=fitLevel(map.getLevel(),XZ,Math.max(8,(x1-x0)*XZ),Math.max(8,(y1-y0)*XZ),W-60,H-170);
