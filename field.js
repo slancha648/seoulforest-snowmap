@@ -80,7 +80,7 @@ async function upload(it){const api=SFI();
   pend.push(Object.assign({id:Date.now(),t:new Date().toISOString()},it));savePend();return false}
 async function flush(){const api=SFI();if(!api||!api.url()||!serverOK||!pend.length)return;const left=[];
   for(const it of pend){try{const j=await api.api({action:'sadd',by:it.by||api.name()||'?',kind:it.kind,shape:it.shape,text:it.text,pts:it.pts});if(!j.ok)left.push(it)}catch(e){left.push(it)}}
-  const n=pend.length-left.length;pend=left;savePend();if(n){toast('이 기기에 있던 구조물 '+n+'건을 공유 시트에 올렸어요');api.reload()}}
+  const n=pend.length-left.length;pend=left;savePend();if(n){toast('이 기기에 있던 지도 표시 '+n+'건을 공유 시트에 올렸어요');api.reload()}}
 
 /* 지도 눌러 찍기: 짧게 누르면 점, 끌면 지도 이동 */
 let pd=null;

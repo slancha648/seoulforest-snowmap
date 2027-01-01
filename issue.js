@@ -91,26 +91,31 @@ $('isRetake').addEventListener('click',shoot);
 $('isListBtn').addEventListener('click',()=>{const h=$('isSheet').hidden;$('isSheet').hidden=!h;if(h){$('isCard').hidden=true;draw();load(true)}});
 $('isSClose').addEventListener('click',()=>{$('isSheet').hidden=true});
 $('isFile').addEventListener('change',async()=>{const f=$('isFile').files[0];if(!f)return;
-  const keepText=draft?$('isText').value:'';draft={text:'',photo:'',lat:null,lng:null,acc:null,src:''};$('isText').value=keepText;$('isName').value=ls(KEY_NAME)||'';$('isSheet').hidden=true;$('isCard').hidden=true;$('isLoc').textContent='위치 찾는 중…';$('isPrev').hidden=true;$('isBox').hidden=false;$('isSend').disabled=true;
-  const [gps,img,pos]=await Promise.all([exifGps(f).catch(()=>null),shrink(f).catch(()=>null),here().catch(()=>null)]);
-  if(!img){toast('사진을 못 읽었어요');$('isBox').hidden=true;draft=null;return}
-  draft.photo=img;$('isPrev').src=img;$('isPrev').hidden=false;
-  if(pos&&pos.acc<=60)setLoc(pos.lat,pos.lng,pos.acc,'지금 위치');
+  const keepText=draft?$('isText').value:'';const fix=draft&&draft.fix?draft:null;draft={text:'',photo:'',lat:null,lng:null,acc:null,src:''};$('isText').value=keepText;$('isName').value=ls(KEY_NAME)||'';$('isSheet').hidden=true;$('isCard').hidden=true;$('isBoxTitle').textContent=fix?'🔧 정비할 곳 등록':'📷 정비할 곳 올리기';$('isLoc').textContent='위치 찾는 중…';$('isPrev').hidden=true;$('isBox').hidden=false;$('isSend').disabled=true;
+  const [gps,img,pos]=await Promise.all([exifGps(f).catch(()=>null),shrink(f).catch(()=>null),fix?null:here().catch(()=>null)]);
+  if(!img){toast('사진을 못 읽었어요');if(fix){draft=fix;$('isSend').disabled=false;return}$('isBox').hidden=true;draft=null;return}
+  draft.photo=img;$('isPrev').src=img;$('isPrev').hidden=false;$('isRetake').hidden=false;$('isAddPhoto').hidden=true;
+  if(fix){draft.fix=true;setLoc(fix.lat,fix.lng,null,fix.src)}else if(pos&&pos.acc<=60)setLoc(pos.lat,pos.lng,pos.acc,'지금 위치');
   else if(gps)setLoc(gps[0],gps[1],null,'사진 GPS');
   else if(pos)setLoc(pos.lat,pos.lng,pos.acc,'지금 위치(흐림)');
   else{const c=SF().map&&SF().map.getCenter();if(c)setLoc(c.getLat(),c.getLng(),null,'지도 가운데');$('isLoc').textContent+=' · 위치를 못 찾았어요. 지도를 옮겨 십자 자리에 맞춘 뒤 아래 버튼을 눌러 주세요'}
   $('isSend').disabled=false});
 function setLoc(lat,lng,acc,src){draft.lat=lat;draft.lng=lng;draft.acc=acc;draft.src=src;
   $('isLoc').textContent='위치: '+src+(acc?' ±'+Math.round(acc)+'m':'');const k=K(),map=SF().map;if(!k||!map)return;
-  const ll=new k.LatLng(lat,lng);if(!dpin){const d=document.createElement('div');d.className='ispin new';d.textContent='📷 여기';dpin=new k.CustomOverlay({position:ll,content:d,xAnchor:.5,yAnchor:1.1,zIndex:13})}
-  dpin.setPosition(ll);dpin.setMap(map);map.setCenter(ll)}
+  const ll=new k.LatLng(lat,lng);if(!dpin){const d=document.createElement('div');d.className='ispin new';d.textContent=draft.photo?'📷 여기':'🔧 여기';dpin=new k.CustomOverlay({position:ll,content:d,xAnchor:.5,yAnchor:1.1,zIndex:13})}
+  dpin.getContent().textContent=draft.photo?'📷 여기':'🔧 여기';dpin.setPosition(ll);dpin.setMap(map);if(!draft.fix)map.setCenter(ll)}
 $('isCenter').addEventListener('click',()=>{const c=SF().map&&SF().map.getCenter();if(!c||!draft)return;setLoc(c.getLat(),c.getLng(),null,'지도에서 고름');$('isCross').hidden=true;$('isCenter').hidden=true});
-function closeBox(){$('isBox').hidden=true;draft=null;if(dpin)dpin.setMap(null);$('isCross').hidden=true;$('isCenter').hidden=true;micStop()}
+/* 꾹 누른 자리로 정비할 곳 등록: 사진 없이 글·말로, 사진은 나중에 넣어도 됨 */
+function startAt(lat,lng){if(!url()){$('isSheet').hidden=false;draw();toast('처음 한 번만 공유 주소를 넣어 주세요');return}
+  draft={text:'',photo:'',lat:null,lng:null,acc:null,src:'',fix:true};$('isText').value='';$('isName').value=ls(KEY_NAME)||'';$('isSheet').hidden=true;$('isCard').hidden=true;
+  $('isBoxTitle').textContent='🔧 정비할 곳 등록';$('isPrev').hidden=true;$('isRetake').hidden=true;$('isAddPhoto').hidden=false;$('isBox').hidden=false;$('isSend').disabled=false;setLoc(lat,lng,null,'꾹 누른 자리')}
+$('isAddPhoto').addEventListener('click',()=>{$('isFile').value='';$('isFile').click()});
+function closeBox(){$('isBox').hidden=true;draft=null;$('isRetake').hidden=false;$('isAddPhoto').hidden=true;if(dpin)dpin.setMap(null);$('isCross').hidden=true;$('isCenter').hidden=true;micStop()}
 $('isCancel').addEventListener('click',closeBox);
 $('isMove').addEventListener('click',()=>{const on=$('isCross').hidden;$('isCross').hidden=!on;$('isCenter').hidden=!on;if(on)toast('지도를 끌어 십자를 그 자리에 맞추고 \'십자 자리로 정하기\'를 누르세요')});
 $('isSend').addEventListener('click',async()=>{if(!draft)return;const by=myName();if(!by)return;
   if(draft.lat==null){toast('위치를 정해 주세요');return}
-  micStop();draft.text=$('isText').value.trim();if(!draft.text&&!confirm('내용 없이 사진만 올릴까요?'))return;
+  micStop();draft.text=$('isText').value.trim();if(!draft.text&&!draft.photo){toast('무엇을 해야 하는지 적거나 🎤 말로 입력해 주세요');return}if(!draft.text&&!confirm('내용 없이 사진만 올릴까요?'))return;
   $('isSend').disabled=true;$('isSend').textContent='올리는 중…';
   try{const j=await api({action:'add',by,lat:draft.lat,lng:draft.lng,acc:draft.acc,src:draft.src,text:draft.text,photo:draft.photo});toast(j.no+'번으로 올렸어요');closeBox();await load(true)}
   catch(e){toast('못 올렸어요: '+e.message)}finally{$('isSend').disabled=false;$('isSend').textContent='올리기'}});
@@ -149,6 +154,6 @@ $('isShare').addEventListener('click',async()=>{if(!url()||demo()){toast('공유
 /* 지도가 뜨면 핀을 그리고, 1분마다 새로 불러옴 */
 let tries=0;const iv=setInterval(()=>{if(SF().map){clearInterval(iv);load(true)}else if(++tries>60)clearInterval(iv)},500);
 setInterval(()=>{if(url()&&document.visibilityState==='visible')load(true)},60000);
-window.SFI={api,url,demo,mic,micStop,name:()=>ls(KEY_NAME)||'',setName:n=>ls(KEY_NAME,n),reload:()=>load(true)};
+window.SFI={api,url,demo,mic,micStop,startAt,name:()=>ls(KEY_NAME)||'',setName:n=>ls(KEY_NAME,n),reload:()=>load(true)};
 draw();
 })();

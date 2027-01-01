@@ -408,7 +408,7 @@ $('ezIn').addEventListener('click',zIn);$('ezOut').addEventListener('click',zOut
   const up=e=>{pts.delete(e.pointerId);if(pz){e.stopImmediatePropagation();if(pts.size===0)pz=null}};
   el.addEventListener('pointerup',up,true);el.addEventListener('pointercancel',up,true);
   el.style.touchAction='none'});
-/* ---- 지도를 꾹 누르면 그 자리 메뉴: 구조물 추가 ---- */
+/* ---- 지도를 꾹 누르면 그 자리 메뉴: 정비할 곳 등록 · 지도에 표시 · 선·구역 그리기 ---- */
 
 /* ---- 톡 누르기로 정원·길 열기: 카카오 도형 클릭에만 맡기지 않고 직접 판정(휴대폰 터치·돋보기 확대·겹친 판에서도 같은 결과) ---- */
 function inRings(q,rings){let c=false;for(const r of rings){for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])c=!c}}return c}
@@ -437,6 +437,7 @@ function hitAt(q){let best=null,ba=1e9;for(const h of hits){if(!h.rings||!h.ring
 })();
 let lpMark=null;
 function lpHide(){$('lpMenu').hidden=true;if(lpMark){lpMark.setMap(null);lpMark=null}}
+$('lpIssue').addEventListener('click',()=>{const q=JSON.parse($('lpMenu').dataset.ll);lpHide();closeC();window.SFI&&SFI.startAt(q[0],q[1])});   // 정비는 잠금 중에도 됨(📷 사진과 같음)
 $('lpPoint').addEventListener('click',()=>{const q=JSON.parse($('lpMenu').dataset.ll);lpHide();if(LOCK){toast('🔓 잠금을 풀어야 추가할 수 있어요');return}closeC();window.SFF&&SFF.startAt(q,true)});
 $('lpDraw').addEventListener('click',()=>{const q=JSON.parse($('lpMenu').dataset.ll);lpHide();if(LOCK){toast('🔓 잠금을 풀어야 추가할 수 있어요');return}closeC();window.SFF&&SFF.startAt(q,false)});
 $('lpClose').addEventListener('click',lpHide);
