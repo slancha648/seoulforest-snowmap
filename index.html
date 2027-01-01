@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>서울숲 지도</title>
 <meta name="description" content="서울숲 정원·산책로·현장 기록을 카카오맵 위에 그린 지도. 정원 정보와 면적, 현장 문제 공유를 함께 봅니다.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 #kmap{width:100%;height:max(380px,min(calc(100svh - 96px),900px))}
 header.band{padding-top:10px}
@@ -30,6 +28,11 @@ header.band h1{font-size:clamp(22px,5vw,32px);margin:0 0 6px}
 #lpMenu button.primary{background:#1864ab;color:#fff;border-color:#1864ab}
 .lpdot{width:16px;height:16px;border-radius:50%;background:#1864ab;border:3px solid #fff;box-shadow:0 0 0 2px #1864ab}
 #kmap{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+details.fold>summary{cursor:pointer;list-style:none;font-size:18px;font-weight:700;padding:10px 0;display:flex;align-items:center;gap:8px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold[open] .arw{transform:rotate(90deg)}
+.arw{display:inline-block;transition:transform .15s;font-size:14px;color:#495057}
+details.fold>summary small{font-weight:400;color:#868e96;font-size:14px}
 #gedit{position:absolute;inset:0;z-index:7;touch-action:none;cursor:move}
 #gedit.tap{cursor:crosshair}
 #gbar{position:absolute;left:8px;right:8px;top:8px;z-index:22;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border-radius:10px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.3);font-size:14px}
@@ -199,7 +202,7 @@ body.drawing .glab{pointer-events:none}
 .qlab{background:#fff5f5;border:1px solid #e03131;color:#c92a2a;font:600 11px/1.2 system-ui,sans-serif;padding:2px 4px;border-radius:6px;cursor:pointer;white-space:nowrap}.qlab.open{white-space:normal;max-width:220px;z-index:9}
 .plab{background:#fff;border:1px solid #0c8599;color:#0b6b7a;font:600 11px/1 system-ui,sans-serif;padding:2px 4px;border-radius:6px;cursor:pointer;white-space:nowrap}.plab.has{background:#e3fafc}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>window.stackLabel=function(root){for(const c of (root||document).querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}</script>
 </head>
 <body>
 <header class="band">
@@ -390,9 +393,10 @@ body.drawing .glab{pointer-events:none}
 
 <section class="band" id="garden-sec">
  <div class="wrap">
-  <h2>정원 목록과 면적</h2>
+  <details id="gsec" class="fold"><summary><span class="arw" aria-hidden="true">▶</span> 정원 목록과 면적 <small id="gsecN"></small></summary>
   <p class="note">정원지도의 정원을 카카오맵 자리에 옮긴 것입니다. 지도를 두 단계 확대하면 정원 이름이 보여요. 코멘트 칸에 남긴 내용이 함께 보여요. 면적은 지도에 그린 모양으로 자동 계산해요.</p>
   <div class="scroll" id="gardens"></div>
+  </details>
  </div>
 </section>
 
@@ -468,9 +472,9 @@ body.drawing .glab{pointer-events:none}
  </div>
 </footer>
 
-<script>document.write('<script src="key.js?t='+Date.now()+'"><\/script>')</script>
-<script>document.write('<script src="app.js?t='+Date.now()+'"><\/script>')</script>
-<script>document.write('<script src="field.js?t='+Date.now()+'"><\/script>')</script>
-<script>document.write('<script src="issue.js?t='+Date.now()+'"><\/script>')</script>
+<script src="key.js?v=B20270101c" defer></script>
+<script src="app.js?v=B20270101c" defer></script>
+<script src="field.js?v=B20270101c" defer></script>
+<script src="issue.js?v=B20270101c" defer></script>
 </body>
 </html>

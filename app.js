@@ -25,14 +25,14 @@ const cell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+
 const toCSV=list=>[HEAD.join(',')].concat(list.map(s=>[s.no,s.kind,s.pri,s.name,s.team,s.memo,s.eq,(s.parts||[s.path]).map(r=>r.map(p=>p[0].toFixed(6)+' '+p[1].toFixed(6)).join(' / ')).join(' // '),s.url].map(cell).join(','))).join('\n')+'\n';
 const parsePath=s=>String(s||'').split('/').map(x=>x.trim().split(/\s+/).map(Number)).filter(a=>a.length==2&&a.every(isFinite));
 
-async function load(name){const r=await fetch(encodeURIComponent(name)+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(name+' 읽기 실패');return parseCSV(await r.text())}
+async function load(name){const r=await fetch(encodeURIComponent(name),{cache:'no-cache'});if(!r.ok)throw new Error(name+' 읽기 실패');return parseCSV(await r.text())}
 
 let paths=[],qa=null;
 let shapes=[],points=[],teams=[],orig='',cur=0,map=null,editing=false;
 let LOCK=localStorage.getItem('sfLock')==='1';   // 잠금: 지도 이동·확대만, 정원·구간은 안 눌림
 function setLock(v){LOCK=v;try{localStorage.setItem('sfLock',v?'1':'0')}catch(e){}const b=$('lockBtn');if(b){b.setAttribute('aria-pressed',v);b.textContent=v?'🔒 잠김':'🔓 잠금';b.title=v?'눌러서 풀면 정원·구간을 누를 수 있어요':'켜면 지도 이동·확대만 되고 정원·구간이 눌리지 않아요'}
   if(v){if(typeof penOff==='function')penOff();if(typeof csel!=='undefined'&&csel&&typeof closeC==='function'){keepCur();closeC()}if(editing&&$('editBtn'))$('editBtn').click()}}
-let objs=[],hits=[],lpAt=0,tapAt=0,sel=null,draw=null,handles=[];
+let DATA=false,objs=[],hits=[],lpAt=0,tapAt=0,sel=null,draw=null,handles=[];
 
 function fromRows(rows){return rows.map((r,i)=>({id:'s'+i+'_'+Math.random().toString(36).slice(2,7),no:+r['번호']||i+1,kind:['구역','정원'].includes(r['종류'])?r['종류']:'길',pri:[1,2,3].includes(+r['순위'])?+r['순위']:3,name:r['이름']||'',team:r['조']||'',memo:r['설명']||'',eq:r['장비']||'',path:parsePath(r['좌표']),parts:String(r['좌표']||'').includes('//')?String(r['좌표']).split('//').map(parsePath).filter(a=>a.length>=3):null,url:r['카카오맵링크']||''})).filter(s=>s.path.length>=(s.kind==='길'?2:3))}
 
@@ -55,9 +55,12 @@ function renderLists(){
   const sorted=[...snow].sort((a,b)=>a.no-b.no);
   [1,2,3].forEach(p=>$('c'+p).textContent=snow.filter(s=>s.pri===p).length);
   const nn=v=>Math.round(v).toLocaleString('ko-KR');let gt=0;
-  if($('gardens'))$('gardens').innerHTML=!gard.length?'<p class="empty">정원이 없어요.</p>':'<table><thead><tr><th>번호</th><th class="name">정원</th><th class="name">분류</th><th>면적(㎡)</th><th class="name">코멘트</th></tr></thead><tbody>'+gard.map(s=>{const v=measure(s);gt+=v;return `<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}<br><small>${esc(s.memo.split(' · ').slice(1).join(' · '))}</small></td><td class="name">${esc(gcat(s))}</td><td>${nn(v)}</td><td class="name">${esc(ctxt(s))}</td></tr>`}).join('')+`<tr class="tot"><td></td><td class="name">합계 ${gard.length}곳</td><td></td><td>${nn(gt)}</td><td></td></tr>`+(green.length?'<tr class="sub"><td></td><td class="name" colspan="4">녹지대 (정원 아님, 합계에서 뺌)</td></tr>'+green.map(s=>`<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}</td><td class="name">녹지대</td><td>${nn(measure(s))}</td><td class="name">${esc(ctxt(s))}</td></tr>`).join(''):'')+'</tbody></table>';
-  if($('gardens'))$('gardens').querySelectorAll('tr[data-g]').forEach(tr=>tr.addEventListener('click',()=>{const s=shapes.find(x=>x.id===tr.dataset.g);if(!s)return;if(map){const p=s.path.reduce((a,q)=>[a[0]+q[0]/s.path.length,a[1]+q[1]/s.path.length],[0,0]);map.setCenter(new kakao.maps.LatLng(p[0],p[1]))}openC(s);$('kmap').scrollIntoView({block:'start'})}));
-  if(gall.length){const liveK=new Set(gall.concat(paths).map(ckey));let pr=0;for(const k in cmt)if(!liveK.has(k)){delete cmt[k];pr++}if(pr)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}}
+  if($('gsecN'))$('gsecN').textContent=gard.length?gard.length+'곳':'';
+  const gopen=$('gsec')&&$('gsec').open;   // 접혀 있으면 표는 안 만듦(첫 화면 가볍게)
+  if($('gardens')&&gopen)$('gardens').innerHTML=!gard.length?'<p class="empty">정원이 없어요.</p>':'<table><thead><tr><th>번호</th><th class="name">정원</th><th class="name">분류</th><th>면적(㎡)</th><th class="name">코멘트</th></tr></thead><tbody>'+gard.map(s=>{const v=measure(s);gt+=v;return `<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}<br><small>${esc(s.memo.split(' · ').slice(1).join(' · '))}</small></td><td class="name">${esc(gcat(s))}</td><td>${nn(v)}</td><td class="name">${esc(ctxt(s))}</td></tr>`}).join('')+`<tr class="tot"><td></td><td class="name">합계 ${gard.length}곳</td><td></td><td>${nn(gt)}</td><td></td></tr>`+(green.length?'<tr class="sub"><td></td><td class="name" colspan="4">녹지대 (정원 아님, 합계에서 뺌)</td></tr>'+green.map(s=>`<tr id="L${s.id}" data-g="${s.id}" style="cursor:pointer"><td>${esc(s.no)}</td><td class="name"><span class="gdot" style="background:${gcol(s)}"></span>${esc(s.name)}</td><td class="name">녹지대</td><td>${nn(measure(s))}</td><td class="name">${esc(ctxt(s))}</td></tr>`).join(''):'')+'</tbody></table>';
+  if($('gardens')&&gopen){if(window.stackLabel)stackLabel($('gardens'))}
+  if($('gardens')&&gopen)$('gardens').querySelectorAll('tr[data-g]').forEach(tr=>tr.addEventListener('click',()=>{const s=shapes.find(x=>x.id===tr.dataset.g);if(!s)return;if(map){const p=s.path.reduce((a,q)=>[a[0]+q[0]/s.path.length,a[1]+q[1]/s.path.length],[0,0]);map.setCenter(new kakao.maps.LatLng(p[0],p[1]))}openC(s);$('kmap').scrollIntoView({block:'start'})}));
+  if(DATA&&gall.length){const liveK=new Set(gall.concat(paths).map(ckey));let pr=0;for(const k in cmt)if(!liveK.has(k)){delete cmt[k];pr++}if(pr)try{localStorage.setItem(CKEY,JSON.stringify(cmt))}catch(e){}}
   giCount();
   const titles=['','1순위 진입·중앙축','2순위 시설 연결로','3순위 숲 안쪽 구역'];
   $('list').innerHTML=!snow.length?'<p class="empty">아직 그린 길·구역이 없어요. 지도 아래 지도 편집을 눌러 그려 주세요.</p>':[1,2,3].map(p=>`<div class="pri" style="--c:${col(p)}"><h2 style="font-size:22px">${titles[p]}</h2>`+sorted.filter(s=>s.pri===p).map(s=>`<div class="seg" id="L${s.id}" style="--c:${col(p)}"><div class="n">${esc(s.no)}</div><div><div class="t">${esc(s.name)} · ${esc(s.team)}조</div><div class="d">${esc(s.memo)} · ${s.kind} ${fmt(s,measure(s))}<br>장비: ${esc(s.eq)}</div></div>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">카카오맵</a>`:''}</div>`).join('')+'</div>').join('');
@@ -341,24 +344,27 @@ function boot(key){
 $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)return;try{localStorage.setItem('seoulforest-kakao-key',v)}catch(e){}boot(v)});
 
 (async()=>{
+  let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
+  if(k0)boot(k0);else $('keybox').classList.add('on');   // 지도는 자료를 기다리지 않고 바로 불러옴
+  const J=n=>fetch(encodeURIComponent(n),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(n);return r.json()});
+  const PJ=J('산책로.json').catch(()=>null),ZJ=J('확인구역.json').catch(()=>null),GJ=J('정원정보.json').catch(()=>({})),QJ=QS.has('qa')?J('산책로_검사.json').catch(()=>null):Promise.resolve(null);
   try{
-    const [sr,pr,tr]=await Promise.all([fetch(encodeURIComponent('구간.csv')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()),load('지점.csv'),load('조.csv')]);
+    const [sr,pr,tr]=await Promise.all([fetch(encodeURIComponent('구간.csv'),{cache:'no-cache'}).then(r=>r.text()),load('지점.csv'),load('조.csv')]);
     orig=toCSV(fromRows(parseCSV(sr)));points=pr;teams=tr;
     let d=null;try{d=JSON.parse(localStorage.getItem(DRAFT)||'null')}catch(e){d=null}
     if(d&&d.base===orig&&d.csv&&d.csv!==orig){shapes=fromRows(parseCSV(d.csv));$('draft').hidden=false;if($('adv'))$('adv').open=true}
     else{try{localStorage.removeItem(DRAFT)}catch(e){};shapes=fromRows(parseCSV(orig))}
   }catch(e){$('list').textContent='자료 파일을 읽지 못했어요: '+e.message}
-  try{const pj=await fetch(encodeURIComponent('산책로.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());
+  try{const pj=await PJ;
     paths=pj.segments.map(p=>{const w=p.kind==='넓은 면',sp=p.kind==='떨어진 포장면',br=p.kind==='다리',dk=p.kind==='데크'||p.kind==='데크길',nm=dk?(p.name||p.kind):br?(p.name||'다리'):sp?'떨어진 포장면(산책로 아님)':w?(p.surface==='무대'?'넓은 면(무대)':'넓은 면(광장·운동장)'):'산책로';return {id:'path_'+p.id,no:p.id,name:nm,kind:'산책로',wide:w,sep:sp,br:br,dk:dk,memo:nm+' · '+(w||sp||br||dk?'면적 약 '+p.area_m2+'㎡':'폭 약 '+p.width_m+'m'),path:p.rings[0],rings:p.rings,label:p.label}})}catch(e){paths=[]}
-  try{const zj=await fetch(encodeURIComponent('확인구역.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());   // 업무구분도에만 있고 이름이 불분명한 칸
+  try{const zj=await ZJ;   // 업무구분도에만 있고 이름이 불분명한 칸
     paths=paths.concat(zj.zones.map(z=>({id:'zone_'+z.id,no:z.id,name:z.name,kind:'산책로',z:true,memo:'이름 확인 필요 구역 · 면적 약 '+z.area_m2+'㎡',path:z.rings[0],rings:z.rings,label:z.label})))}catch(e){}
-  try{GI=await fetch(encodeURIComponent('정원정보.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json())||{}}catch(e){GI={}}giCount();
-  try{qa=await fetch(encodeURIComponent('산책로_검사.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if($('qCnt'))$('qCnt').textContent=qa.issues.length}catch(e){qa=null}
-  renderLists();perf('data');
-  let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
-  if(k0)boot(k0);else $('keybox').classList.add('on');
+  try{GI=(await GJ)||{}}catch(e){GI={}}giCount();
+  try{qa=await QJ;if($('qCnt'))$('qCnt').textContent=qa.issues.length}catch(e){qa=null}
+  DATA=true;renderLists();if(map)drawMap();perf('data');
 })();
 if(cGone&&$('cMsg'))$('cMsg').textContent='반영이 끝난 정원 '+cGone+'곳의 코멘트·그림은 지웠어요.';
+if($('gsec'))$('gsec').addEventListener('toggle',()=>{if($('gsec').open)renderLists()});
 if($('lockBtn')){$('lockBtn').addEventListener('click',()=>setLock(!LOCK));setLock(LOCK)}
 /* ---- 돋보기 확대: 카카오는 1단계까지만 확대되므로 그 뒤는 지도 화면 자체를 키워서 보여 줌(손을 떼도 유지) ---- */
 function setXZ(v){XZ=Math.max(1,Math.min(4,v));const el=$('kmap');el.style.transform=XZ>1?'scale('+XZ+')':'';if(map)map.setDraggable(XZ<=1);xzUI()}
