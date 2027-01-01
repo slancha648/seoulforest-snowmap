@@ -38,7 +38,7 @@ for _ in range(a.passes):
         if not oth.is_empty: sl = sl.difference(oth.buffer(0.05))
         toG, toP = [], []
         for q in (sl.geoms if hasattr(sl, 'geoms') else [sl]):
-            if q.area <= 2: continue
+            if q.area <= 2 or 2 * q.area / q.length < 0.25: continue  # 평균 폭 0.25m 안 되는 띠는 좌표 반올림 자국(check_gardens와 같은 기준)
             if q.intersection(g.convex_hull).area < 0.5 * q.area: continue  # 정원 모서리 밖으로 길 따라 뻗은 조각은 자투리가 아님(붙이면 혀처럼 튀어나오고 홈이 생김, R26)
             if True: (toP if q.intersection(CB).area > 0.25 * q.area else toG).append(q)
         if toG:

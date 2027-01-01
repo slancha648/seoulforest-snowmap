@@ -68,7 +68,7 @@ for no in want:
         others = unary_union([og for o, (on, og) in G.items() if o != no and og.distance(g) < 4])
         sl = g.union(near).buffer(3, join_style=2).buffer(-3, join_style=2).difference(g).difference(PATH)
         if not others.is_empty: sl = sl.difference(others)
-        sl = [q for q in (sl.geoms if hasattr(sl, 'geoms') else [sl]) if q.area > 2 and q.intersection(g.convex_hull).area >= 0.5 * q.area]  # 모서리 밖 조각은 자투리 아님(fill_slivers와 같은 기준)
+        sl = [q for q in (sl.geoms if hasattr(sl, 'geoms') else [sl]) if q.area > 2 and q.intersection(g.convex_hull).area >= 0.5 * q.area and 2 * q.area / q.length >= 0.25]  # 모서리 밖 조각은 자투리 아님(fill_slivers와 같은 기준). 평균 폭 0.25m 안 되는 실선 띠는 좌표 반올림(경도 소수 6자리=0.09m) 자국이라 뺌
         if sl: msgs.append('길과 사이 자투리 %d곳 %.0f㎡(정원에 붙일 곳)' % (len(sl), sum(q.area for q in sl)))
     dent = g.buffer(1.5, join_style=2).buffer(-1.5, join_style=2).difference(g)  # 3m 폭 아래로 움푹 파인 곳(예전 홈 검사는 1m 폭만 봐서 놓침)
     dent = [q for q in (dent.geoms if hasattr(dent, 'geoms') else [dent]) if q.area > 3]
