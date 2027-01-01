@@ -378,7 +378,7 @@ if(cGone&&$('cMsg'))$('cMsg').textContent='반영이 끝난 정원 '+cGone+'곳�
 if($('gsec'))$('gsec').addEventListener('toggle',()=>{if($('gsec').open)renderLists()});
 if($('lockBtn')){$('lockBtn').addEventListener('click',()=>setLock(!LOCK));setLock(LOCK)}
 /* ---- 돋보기 확대: 카카오는 1단계까지만 확대되므로 그 뒤는 지도 화면 자체를 키워서 보여 줌(손을 떼도 유지) ---- */
-function setXZ(v){XZ=Math.max(1,Math.min(4,v));const el=$('kmap');el.style.transform=XZ>1?'scale('+XZ+')':'';if(map)map.setDraggable(XZ<=1);xzUI()}
+function setXZ(v){XZ=Math.max(1,Math.min(4,v));const el=$('kmap');el.style.transform=XZ>1?'scale('+XZ+')':'';el.style.setProperty('--ix',String(1/XZ));if(map)map.setDraggable(XZ<=1);xzUI()}
 function xzUI(){const lv=map?map.getLevel():9;$('xzBox').hidden=!(lv<=1||XZ>1);$('xzLab').textContent=XZ>1?'×'+(Math.round(XZ*10)/10):'더 크게';$('xzOut').hidden=XZ<=1}
 $('xzIn').addEventListener('click',()=>setXZ(XZ<1.5?1.5:XZ<2?2:XZ<3?3:4));
 $('xzOut').addEventListener('click',()=>setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1));
