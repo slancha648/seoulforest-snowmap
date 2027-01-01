@@ -32,7 +32,7 @@ let shapes=[],points=[],teams=[],orig='',cur=0,map=null,editing=false;
 let LOCK=localStorage.getItem('sfLock')==='1';   // 잠금: 지도 이동·확대만, 정원·구간은 안 눌림
 function setLock(v){LOCK=v;try{localStorage.setItem('sfLock',v?'1':'0')}catch(e){}const b=$('lockBtn');if(b){b.setAttribute('aria-pressed',v);b.textContent=v?'🔒 잠김':'🔓 잠금';b.title=v?'눌러서 풀면 정원·구간을 누를 수 있어요':'켜면 지도 이동·확대만 되고 정원·구간이 눌리지 않아요'}
   if(v){if(typeof penOff==='function')penOff();if(typeof csel!=='undefined'&&csel&&typeof closeC==='function'){keepCur();closeC()}if(editing&&$('editBtn'))$('editBtn').click()}}
-let objs=[],sel=null,draw=null,handles=[];
+let objs=[],hits=[],lpAt=0,tapAt=0,sel=null,draw=null,handles=[];
 
 function fromRows(rows){return rows.map((r,i)=>({id:'s'+i+'_'+Math.random().toString(36).slice(2,7),no:+r['번호']||i+1,kind:['구역','정원'].includes(r['종류'])?r['종류']:'길',pri:[1,2,3].includes(+r['순위'])?+r['순위']:3,name:r['이름']||'',team:r['조']||'',memo:r['설명']||'',eq:r['장비']||'',path:parsePath(r['좌표']),parts:String(r['좌표']||'').includes('//')?String(r['좌표']).split('//').map(parsePath).filter(a=>a.length>=3):null,url:r['카카오맵링크']||''})).filter(s=>s.path.length>=(s.kind==='길'?2:3))}
 
@@ -78,14 +78,14 @@ function jump(s){const el=$('L'+s.id);if(!el)return;document.querySelectorAll('.
 const ANCH={'위':[.5,1.4],'아래':[.5,-.5],'왼쪽':[1.08,.5],'오른쪽':[-.08,.5]};
 function drawMap(){
   if(!map)return;const k=kakao.maps,LL=p=>new k.LatLng(p[0],p[1]);
-  objs.forEach(o=>o.setMap(null));objs=[];
+  objs.forEach(o=>o.setMap(null));objs=[];hits=[];
   for(const s of paths){
     const lay=s.z?'uOn':(s.dk||s.br)?'dOn':'wOn';   // 데크·다리와 이름 확인 구역은 산책로와 따로 켜고 끔
     if(!($(lay)&&$(lay).checked)&&csel!==s)continue;
     const on=csel===s,c=s.z?'#868e96':s.sep?'#868e96':s.dk?'#a5662b':s.br?'#5f3dc4':s.wide?'#0b7285':'#0c8599';
     const eg=geoOf(s);   // 이 기기에서 옮기거나 새로 그린 모양
     const o=new k.Polygon({path:(eg||s.rings).map(r=>r.map(LL)),strokeWeight:eg?3:on?3:(s.sep||s.z?2:1),strokeColor:eg?'#e8251a':on?'#111':c,strokeOpacity:.9,strokeStyle:s.wide||s.sep||s.z?'shortdash':'solid',fillColor:c,fillOpacity:on?.55:(s.sep?.08:s.z?.1:s.wide?.12:.32),zIndex:0});
-    o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
+    o.setMap(map);objs.push(o);hits.push({rings:eg||s.rings,go:()=>openC(s)});k.event.addListener(o,'click',e=>{if(LOCK||Date.now()-tapAt<600)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}openC(s)});
     if(map.getLevel()<=2||on){const d=document.createElement('div');d.className='plab'+(cmt[ckey(s)]?' has':'');d.textContent=s.z?s.name:s.no+(s.br||s.dk?' '+s.name:'')+(cmt[ckey(s)]?' 💬':'');d.addEventListener('click',()=>{if(LOCK)return;if(draw)return;openC(s)});
       const lo=new k.CustomOverlay({position:LL(s.label),content:d,xAnchor:.5,yAnchor:.5,zIndex:2});lo.setMap(map);objs.push(lo)}
   }
@@ -104,7 +104,7 @@ function drawMap(){
     if(gd)o=new k.Polygon({path,strokeWeight:eg?4:on?4:(unsure?3:2),strokeColor:eg?'#e8251a':c,strokeOpacity:1,strokeStyle:unsure&&!on?'shortdash':'solid',fillColor:c,fillOpacity:OUTL?0:(on?.65:unsure?.22:.5)});
     else if(s.kind==='길')o=new k.Polyline({path,strokeWeight:on?11:(s.pri==1?8:6),strokeColor:c,strokeOpacity:on?1:.85});
     else o=new k.Polygon({path,strokeWeight:on?4:3,strokeColor:c,strokeOpacity:.9,strokeStyle:on?'solid':'dash',fillColor:c,fillOpacity:on?.3:.15});
-    o.setMap(map);objs.push(o);k.event.addListener(o,'click',e=>{if(LOCK)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
+    o.setMap(map);objs.push(o);if(s.kind!=='길')hits.push({rings:eg||(gd&&s.parts?s.parts:[s.path]),go:()=>editing?select(s):(s.kind==='정원'?openC(s):jump(s))});k.event.addListener(o,'click',e=>{if(LOCK||Date.now()-tapAt<600)return;if(draw){if(e&&e.latLng)addPt(e.latLng);return}editing?select(s):(s.kind==='정원'?openC(s):jump(s))});
     let la=0,lo=0;
     if(s.kind==='길'){const m=s.path.length>2?s.path[Math.floor(s.path.length/2)]:[(s.path[0][0]+s.path[1][0])/2,(s.path[0][1]+s.path[1][1])/2];la=m[0];lo=m[1]}
     else{s.path.forEach(p=>{la+=p[0];lo+=p[1]});la/=s.path.length;lo/=s.path.length}
@@ -318,6 +318,8 @@ if($('gOn'))$('gOn').addEventListener('change',()=>drawMap());
 ['wOn','dOn','uOn'].forEach(i=>{if($(i))$(i).addEventListener('change',()=>drawMap())});
 if($('qOn'))$('qOn').addEventListener('change',()=>drawMap());
 if($('pOn'))$('pOn').addEventListener('change',()=>drawMap());
+/* 첫 화면 시간 재기: 주소에 ?perf=1 을 붙이면 제목에 표시 */
+const PF={};function perf(k){PF[k]=Math.round(performance.now());if(!QS.has('perf'))return;const r=performance.getEntriesByType('resource');const kb=Math.round(r.reduce((a,x)=>a+(x.transferSize||0),0)/1024);document.title='지도 '+(PF.map||'-')+'ms · 자료 '+(PF.data||'-')+'ms · 요청 '+r.length+' · '+kb+'KB'}
 function boot(key){
   const sc=document.createElement('script');
   sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key);
@@ -330,8 +332,8 @@ function boot(key){
     map=new kakao.maps.Map($('kmap'),{center:new kakao.maps.LatLng(cq.length==2&&cq.every(isFinite)?cq[0]:37.5450,cq.length==2&&cq.every(isFinite)?cq[1]:127.0390),level:lq>0?lq:3});
     if(!CLEAN){map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
     map.addControl(new kakao.maps.MapTypeControl(),kakao.maps.ControlPosition.TOPRIGHT)}
-    kakao.maps.event.addListener(map,'click',e=>{if(LOCK)return;if(draw)addPt(e.latLng)});
-    kakao.maps.event.addListener(map,'zoom_changed',()=>{if(map.getLevel()>1&&XZ>1)setXZ(1);xzUI();if(!draw)drawMap()});xzUI();drawMap();renderLists();
+    kakao.maps.event.addListener(map,'click',e=>{if(LOCK||Date.now()-tapAt<600)return;if(draw)addPt(e.latLng)});
+    kakao.maps.event.addListener(map,'zoom_changed',()=>{if(map.getLevel()>1&&XZ>1)setXZ(1);xzUI();if(!draw)drawMap()});xzUI();drawMap();renderLists();perf('map');
   });
   sc.onerror=()=>{$('keybox').classList.add('on');$('keymsg').textContent='지도를 불러오지 못했어요. 키, 등록한 도메인, 카카오맵 사용 설정(ON)을 확인하세요.'};
   document.head.appendChild(sc);
@@ -352,7 +354,7 @@ $('keygo').addEventListener('click',()=>{const v=$('keyin').value.trim();if(!v)r
     paths=paths.concat(zj.zones.map(z=>({id:'zone_'+z.id,no:z.id,name:z.name,kind:'산책로',z:true,memo:'이름 확인 필요 구역 · 면적 약 '+z.area_m2+'㎡',path:z.rings[0],rings:z.rings,label:z.label})))}catch(e){}
   try{GI=await fetch(encodeURIComponent('정원정보.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json())||{}}catch(e){GI={}}giCount();
   try{qa=await fetch(encodeURIComponent('산책로_검사.json')+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if($('qCnt'))$('qCnt').textContent=qa.issues.length}catch(e){qa=null}
-  renderLists();
+  renderLists();perf('data');
   let k0=(window.KAKAO_KEY||'').trim();try{k0=k0||localStorage.getItem('seoulforest-kakao-key')||''}catch(e){}
   if(k0)boot(k0);else $('keybox').classList.add('on');
 })();
@@ -389,7 +391,20 @@ $('ezIn').addEventListener('click',zIn);$('ezOut').addEventListener('click',zOut
   el.addEventListener('pointerup',up,true);el.addEventListener('pointercancel',up,true);
   el.style.touchAction='none'});
 /* ---- 지도를 꾹 누르면 그 자리 메뉴: 구조물 추가 ---- */
-let lpAt=0;
+
+/* ---- 톡 누르기로 정원·길 열기: 카카오 도형 클릭에만 맡기지 않고 직접 판정(휴대폰 터치·돋보기 확대·겹친 판에서도 같은 결과) ---- */
+function inRings(q,rings){let c=false;for(const r of rings){for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])c=!c}}return c}
+function ringArea(rings){let t=0;for(const r of rings){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=(r[j][1]*r[i][0]-r[i][1]*r[j][0]);t+=Math.abs(a)}return t}
+function hitAt(q){let best=null,ba=1e9;for(const h of hits){if(!h.rings||!h.rings.length||!inRings(q,h.rings))continue;const a=ringArea(h.rings);if(a<ba){ba=a;best=h}}return best}
+(function(){const w=document.querySelector('.mwrap');let d=null,n=0;
+  const skip=t=>t.closest&&t.closest('#gedit,#pen,#fpad,button,input,textarea,select,#cbox,#gbar,#fmini,#fForm,#fCard,#isBox,#isCard,#isSheet,.sheet,#lpMenu,#xzBox,#ezBox,.glab,.plab,.ov,.dot,.qlab,.ispin,.fpt,.fme,.fdot,.vtx,.cdot,.badge,.cbadge');
+  w.addEventListener('pointerdown',e=>{n++;d=(n===1&&!skip(e.target))?{x:e.clientX,y:e.clientY,t:Date.now()}:null},true);
+  w.addEventListener('pointermove',e=>{if(d&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>10)d=null},true);
+  w.addEventListener('pointercancel',()=>{n=Math.max(0,n-1);d=null},true);
+  w.addEventListener('pointerup',e=>{n=Math.max(0,n-1);const g=d;d=null;if(!g||!map||Date.now()-g.t>550||Date.now()-lpAt<900)return;
+    const q=ptLL(e);if(draw){if(!LOCK)addPt(new kakao.maps.LatLng(q[0],q[1]));tapAt=Date.now();return}
+    if(LOCK)return;const h=hitAt(q);if(h){tapAt=Date.now();h.go()}},true);
+})();
 (function(){const w=document.querySelector('.mwrap');let t=null,st=null,ll=null;
   const own=x=>x.closest&&x.closest('#gedit,#pen,#fpad,button,#cbox,#gbar,#fmini,#fForm,#fCard,#isBox,#isCard,#isSheet,.sheet,#lpMenu,#xzBox,#ezBox');
   const stop=()=>{clearTimeout(t);t=null};
