@@ -221,7 +221,7 @@ function keepCur(){if(!csel)return;const k=ckey(csel),t=$('cText').value.trim(),
 const giOf=s=>GIL[s.no]||GI[s.no]||{};
 function giCount(){if($('cCount'))$('cCount').textContent=(typeof cmt==='object'&&cmt?Object.keys(cmt).length:0)+Object.keys(GIL).length}
 function giFill(s){const v=giOf(s);GIF.forEach(([k,id])=>{$(id).value=v[k]||''});const has=GIF.some(([k])=>v[k]);
-  $('giSum').textContent=GIL[s.no]?'(이 기기에서 고침, 아직 공유 전)':has?'':'(아직 없음, 눌러서 입력)';$('gi').open=has;$('giMsg').textContent=''}
+  $('giSum').textContent=GIL[s.no]?'(이 기기에서 고침, 아직 공유 전)':has?'':'';$('gi').open=has;$('giMsg').textContent=''}
 function giSave(){if(!csel)return;const n={};GIF.forEach(([k,id])=>{const t=$(id).value.trim();if(t)n[k]=t});const base=GI[csel.no]||{};
   const same=GIF.every(([k])=>(n[k]||'')===(base[k]||''));if(same)delete GIL[csel.no];else GIL[csel.no]=n;
   try{localStorage.setItem(GIKEY,JSON.stringify(GIL))}catch(e){}giCount();
@@ -280,7 +280,7 @@ ge.addEventListener('sfpinch',()=>{if(gd0&&gd0.moved&&(gmode==='move'||gmode==='
 $('fsBtn').addEventListener('click',()=>{const w=document.querySelector('.mwrap');const on=!w.classList.contains('full');w.classList.toggle('full',on);$('fsBtn').textContent=on?'✕':'⛶';$('fsBtn').setAttribute('aria-label',on?'크게 보기 끝':'지도 크게 보기');document.body.style.overflow=on?'hidden':'';if(map){const c=map.getCenter();setTimeout(()=>{map.relayout();map.setCenter(c)},50)}});
 /* 펜: 지도 위에 손으로 그리기 */
 function penOn(){if(!map||!csel)return;setTimeout(ezSync,0);$('pen').hidden=false;$('penHint').hidden=false;$('cPen').setAttribute('aria-pressed','true');$('cPen').textContent='🖊 그리기 끝';$('cUndo').hidden=false;map.setDraggable(false)}
-function penOff(){if($('pen').hidden)return;setTimeout(ezSync,0);$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='🖊 메모 그림';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
+function penOff(){if($('pen').hidden)return;setTimeout(ezSync,0);$('pen').hidden=true;$('penHint').hidden=true;$('cPen').setAttribute('aria-pressed','false');$('cPen').textContent='🖊 메모';$('cUndo').hidden=true;stroke=null;if(live){live.setMap(null);live=null}if(map)map.setDraggable(true)}
 $('cPen').addEventListener('click',()=>{if(LOCK)return;$('pen').hidden?penOn():penOff()});
 $('cUndo').addEventListener('click',()=>{if(csk.length){csk.pop();drawMap()}});
 let lastTap=null;

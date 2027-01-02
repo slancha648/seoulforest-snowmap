@@ -192,7 +192,9 @@ body.drawing .glab{pointer-events:none}
 #pen{position:absolute;inset:0;z-index:5;cursor:crosshair;touch-action:none}
 #cbox{position:absolute;top:10px;left:10px;z-index:6;width:min(360px,calc(100% - 20px));background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;box-shadow:0 4px 18px rgba(0,0,0,.28)}
 #cbox .cname{font-size:17px;margin:0 0 8px}
-.ctools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ctools button{min-height:40px;padding:6px 12px}
+.ctools{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.ctools button{min-height:38px;padding:4px 9px;font-size:14px}
+#cbox{padding:8px 10px}#cbox .cname{margin:0 30px 6px 0;font-size:16px}#cText{min-height:42px;font-size:16px}#cbox .gi{margin:6px 0;padding:2px 8px}#cbox .gi summary{min-height:32px;font-size:15px}
+#cbox #cClose{position:absolute;top:6px;right:6px;min-height:34px;width:34px;padding:0}   /* 정원 창: 지도를 덜 가리게 작게 */
 .copt{margin:8px 0 0}.copt .cl{font-size:13px;color:var(--mute);margin:0 0 3px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:4px}.chips button{min-height:34px;padding:4px 9px;font-size:14px;border-radius:16px}
 .chips button[aria-pressed=true]{background:#1a5fd0;color:#fff;border-color:#1a5fd0}
@@ -284,15 +286,15 @@ body.drawing .glab{pointer-events:none}
        <div class="copt"><p class="cl">① 어떻게 고칠까요</p><div class="chips" id="chK" role="group" aria-label="수정 종류"></div></div>
        <div class="copt"><p class="cl">② 찍은 점·그림의 뜻</p><div class="chips" id="chM" role="group" aria-label="점·그림의 뜻"></div></div>
        <div class="copt" id="cPartW" hidden><p class="cl">정원의 어느 부분이요</p><div class="chips" id="chP" role="group" aria-label="어느 부분"></div></div>
-       <div class="copt"><p class="cl">③ 얼마나 (안 골라도 돼요)</p><div class="chips" id="chA" role="group" aria-label="얼마나"></div><input id="cAmt" type="text" maxlength="40" aria-label="얼마나 직접 적기" placeholder="직접 적기 (예: 약 10m, 80%)"></div>
+       <div class="copt"><p class="cl">③ 얼마나</p><div class="chips" id="chA" role="group" aria-label="얼마나"></div><input id="cAmt" type="text" maxlength="40" aria-label="얼마나 직접 적기" placeholder="직접 적기 (예: 약 10m, 80%)"></div>
        <p class="penhint" id="penHint" hidden>지도 위를 눌러 점을 찍거나 끌어서 선을 그리세요. 잘못 찍으면 ↶ 점 하나 취소.</p>
        <div class="ctools">
         <button type="button" id="cSave" class="primary">저장</button>
         <button type="button" id="cMove" title="끌어서 통째로 옮겨요">✥ 옮기기</button>
         <button type="button" id="cVert" title="지금 모양의 꼭짓점을 끌어서 고쳐요">⬚ 꼭짓점 고치기</button>
-        <button type="button" id="cShape" title="지도를 톡톡 눌러 꼭짓점을 찍으면 그 모양으로 바뀌어요">✏️ 처음부터 새로 그리기</button>
+        <button type="button" id="cShape" title="지도를 톡톡 눌러 꼭짓점을 찍으면 그 모양으로 바뀌어요">✏️ 새로 그리기</button>
         <button type="button" id="cGeoReset" hidden>원래 모양으로</button>
-        <button type="button" id="cPen" aria-pressed="false">🖊 메모 그림</button>
+        <button type="button" id="cPen" aria-pressed="false">🖊 메모</button>
         <button type="button" id="cUndo" hidden>↶ 점 하나 취소</button>
         <button type="button" id="cDel">지우기</button>
         <button type="button" id="cClose" aria-label="닫기">✕</button>
@@ -453,7 +455,7 @@ body.drawing .glab{pointer-events:none}
    <li><b>꾹 누르기</b>: 지도를 꾹 누르면 그 자리로 🔧 정비할 곳을 등록하거나(사진은 안 넣어도 돼요), 📌 지도에 표시(점)하거나, 선·구역을 그릴 수 있어요.</li>
    <li><b>📍 현장</b>: 내 위치로 간 뒤 지도를 톡톡 눌러 점·선·구역을 그리고, ✓ 확인을 눌러 종류와 내용을 적으면 모두의 지도에 표시돼요.</li>
    <li><b>코멘트</b>: 정원이나 길을 눌러 고칠 점을 적고 '코멘트·정원 정보 모아서 복사'로 한 번에 보내 주세요. 반영되면 저절로 지워져요. 칸 안의 정원 정보를 펼치면 수목·시설·관수시설 현황도 적을 수 있어요.</li>
-   <li><b>모양 고치기</b>: 정원·데크·길을 누른 뒤 ✥ 옮기기(통째로 끌기), ⬚ 꼭짓점 고치기(흰 점 끌기·두 번 눌러 지우기), ✏️ 처음부터 새로 그리기를 쓰면(고치는 중에도 두 손가락이나 오른쪽 ＋/－로 확대돼요) 바로 그 모양으로 보여요. 저장 후 모아서 복사로 보내면 모두에게 반영해요.</li>
+   <li><b>모양 고치기</b>: 정원·데크·길을 누른 뒤 ✥ 옮기기(통째로 끌기), ⬚ 꼭짓점 고치기(흰 점 끌기·두 번 눌러 지우기), ✏️ 새로 그리기를 쓰면(고치는 중에도 두 손가락이나 오른쪽 ＋/－로 확대돼요) 바로 그 모양으로 보여요. 저장 후 모아서 복사로 보내면 모두에게 반영해요.</li>
    <li><b>⛶ 크게 보기·🔍 더 크게</b>: ⛶는 지도를 화면 가득 키워요. 카카오 지도를 끝까지 확대하면 왼쪽에 🔍＋가 나오고, 거기서 두 손가락으로 벌리거나 🔍＋를 누르면 최대 4배까지 더 커지고 손을 떼도 그대로예요(글자·선이 조금 흐려져요).</li>
    <li><b>산책로(검토용)</b>: 켜면 지도 색으로 딴 산책로가 청록색으로 보여요. 점선은 광장·무대 같은 넓은 면이에요. 잘못 잡힌 곳은 그 구간(P번호)을 눌러 코멘트를 남겨 주세요.</li>
   </ul>
@@ -471,9 +473,9 @@ body.drawing .glab{pointer-events:none}
  </div>
 </footer>
 
-<script src="key.js?v=B20270102f" defer></script>
-<script src="app.js?v=B20270102f" defer></script>
-<script src="field.js?v=B20270102f" defer></script>
-<script src="issue.js?v=B20270102f" defer></script>
+<script src="key.js?v=B20270102g" defer></script>
+<script src="app.js?v=B20270102g" defer></script>
+<script src="field.js?v=B20270102g" defer></script>
+<script src="issue.js?v=B20270102g" defer></script>
 </body>
 </html>
