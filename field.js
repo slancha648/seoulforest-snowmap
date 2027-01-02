@@ -25,7 +25,7 @@ let pend=[];try{pend=JSON.parse(localStorage.getItem(KEY_P)||'[]')||[]}catch(e){
 /* 예전 '현장 기록'(이 기기 저장)도 옮겨 옴. 걸은 길은 빼요 */
 try{const old=JSON.parse(localStorage.getItem('seoulforest-field-v1')||'[]');if(old.length){old.filter(r=>r.type!=='track').forEach(r=>pend.push({id:r.id,t:new Date(r.t0||Date.now()).toISOString(),by:'',kind:r.kind,shape:r.type,text:r.name||'',pts:r.pts.map(p=>[p[0],p[1]])}));localStorage.removeItem('seoulforest-field-v1')}}catch(e){}
 // 지도 수정 요청 점은 반영이 끝나면 저절로 지워요(R31 같은 방식). 이 시각보다 먼저 찍은 '지도 수정 요청'은 반영 완료
-const MARK_DONE='2027-01-02T07:45:00Z';{const n=pend.length;pend=pend.filter(x=>!(x.kind==='지도 수정 요청'&&Date.parse(x.t||0)<Date.parse(MARK_DONE)));if(pend.length<n)setTimeout(()=>{try{toast('반영이 끝난 지도 수정 요청 '+(n-pend.length)+'건을 지웠어요')}catch(e){}},1500)}
+const MARK_DONE='2027-01-02T10:50:00Z';{const n=pend.length;pend=pend.filter(x=>!(x.kind==='지도 수정 요청'&&Date.parse(x.t||0)<Date.parse(MARK_DONE)));if(pend.length<n)setTimeout(()=>{try{toast('반영이 끝난 지도 수정 요청 '+(n-pend.length)+'건을 지웠어요')}catch(e){}},1500)}
 const savePend=()=>{try{localStorage.setItem(KEY_P,JSON.stringify(pend))}catch(e){}};savePend();
 let structs=[],serverOK=false;
 
