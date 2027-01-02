@@ -86,6 +86,7 @@ details.fold>summary small{font-weight:400;color:#868e96;font-size:14px}
 #isCross{position:absolute;left:50%;top:50%;z-index:23;width:36px;height:36px;margin:-18px 0 0 -18px;pointer-events:none;border:2px solid #1864ab;border-radius:50%;box-shadow:0 0 0 2px #fff}
 #isCross:before,#isCross:after{content:"";position:absolute;background:#1864ab}#isCross:before{left:16px;top:-10px;width:2px;height:54px}#isCross:after{top:16px;left:-10px;height:2px;width:54px}
 .iswarn{color:#c92a2a;font-size:13px;margin:2px 0}
+.sheet.small{padding:6px 10px;bottom:76px}.sheet.small .frow{margin:3px 0;gap:5px}.sheet.small .frow b{font-size:15px}.sheet.small textarea{min-height:46px;padding:6px 8px}.sheet.small button{min-height:40px;padding:0 10px}.sheet.small img{max-height:96px}.sheet.small .fnote{font-size:13px}   /* 정비 창: 지도를 덜 가리게 작게 */
 .fdot{width:10px;height:10px;border-radius:50%;background:#e8590c;border:2px solid #fff}
 .keybox{padding:16px;display:none}.keybox.on{display:block}
 .ov{background:var(--bg);color:var(--ink);border:2px solid #111;border-radius:6px;padding:2px 7px;font:600 13px "Noto Sans KR",sans-serif;white-space:nowrap}
@@ -236,28 +237,25 @@ body.drawing .glab{pointer-events:none}
        <div class="frow"><b>📌 지도에 표시</b><span id="fFormInfo" class="fnote"></span></div>
        <div class="frow"><select id="fKind" aria-label="종류"><option>벤치</option><option>파고라</option><option>급수전</option><option>스프링클러·관수</option><option>안내판</option><option>조명</option><option>쓰레기통</option><option>화장실</option><option>나무</option><option>화단</option><option>포장·광장</option><option>길</option><option>울타리</option><option>기타</option></select></div>
        <textarea id="fText" maxlength="300" placeholder="내용을 적거나 🎤 말로 입력 (예: 목재 벤치 2개, 북쪽 끝 파손)"></textarea>
-       <div class="frow"><button type="button" id="fMic" class="mic">🎤 말로 입력</button><input id="fWho" type="text" maxlength="20" placeholder="내 이름" aria-label="내 이름" style="max-width:130px"></div>
+       <div class="frow"><button type="button" id="fMic" class="mic">🎤 말로 입력</button><input id="fWho" type="text" maxlength="20" placeholder="내 이름 (처음 한 번만)" aria-label="내 이름" style="max-width:160px"></div>
        <div class="frow"><button type="button" id="fSave" class="primary">저장</button><button type="button" id="fBack">점 더 찍기</button><button type="button" id="fCancel">취소</button></div></div>
       <div id="fCard" class="sheet blue" hidden>
        <div class="frow"><b id="fCTitle">지도 표시</b><button type="button" id="fCClose" class="x" aria-label="닫기">✕</button></div>
        <p id="fCText" style="margin:4px 0;font-weight:600"></p><p id="fCMeta" class="fnote"></p>
        <div class="frow"><button type="button" id="fCEdit" class="primary">✏️ 옮기기·모양 고치기</button><button type="button" id="fCDel">지우기</button></div></div>
       <div id="isCross" hidden></div>
-      <div id="isBox" class="sheet" hidden>
-       <div class="frow"><b id="isBoxTitle">📷 정비할 곳 올리기</b></div>
+      <div id="isBox" class="sheet small" hidden>
+       <div class="frow"><b id="isBoxTitle">📷 정비할 곳 올리기</b><span id="isLoc" class="fnote">위치 찾는 중…</span><button type="button" id="isCancel" class="x" aria-label="닫기">✕</button></div>
        <img id="isPrev" alt="찍은 사진" hidden>
-       <p class="iswarn">사람 얼굴·차 번호판·개인정보가 나오지 않게 찍어 주세요.</p>
-       <textarea id="isText" maxlength="500" placeholder="무엇을 해야 하는지 적거나 🎤 말로 입력 (예: 벤치 다리 부러짐, 교체 필요)"></textarea>
-       <div class="frow"><button type="button" id="isMic" class="mic">🎤 말로 입력</button><input id="isName" type="text" maxlength="20" placeholder="내 이름" aria-label="내 이름" style="max-width:130px"></div>
-       <p id="isLoc" class="fnote">위치 찾는 중…</p>
-       <div class="frow"><button type="button" id="isMove">위치 고치기</button><button type="button" id="isCenter" hidden>십자 자리로 정하기</button></div>
-       <div class="frow"><button type="button" id="isSend" class="primary">올리기</button><button type="button" id="isRetake">다시 찍기</button><button type="button" id="isAddPhoto" hidden>📷 사진 넣기</button><button type="button" id="isCancel">취소</button></div></div>
+       <textarea id="isText" maxlength="500" rows="2" placeholder="할 일 (예: 벤치 다리 부러짐)"></textarea>
+       <div class="frow" id="isNameRow" hidden><input id="isName" type="text" maxlength="20" placeholder="내 이름 (처음 한 번만)" aria-label="내 이름"></div>
+       <div class="frow"><button type="button" id="isSend" class="primary">올리기</button><button type="button" id="isMic" class="mic" aria-label="말로 입력">🎤</button><button type="button" id="isRetake">다시 찍기</button><button type="button" id="isAddPhoto" hidden>📷 사진</button><button type="button" id="isMove">위치 고치기</button><button type="button" id="isCenter" hidden>십자 자리로</button></div></div>
       <div id="isCard" class="sheet" hidden>
        <div class="frow"><b id="isCTitle">정비할 곳</b><button type="button" id="isCClose" class="x" aria-label="닫기">✕</button></div>
        <img id="isCImg" alt="현장 사진" hidden>
        <p id="isCText" style="margin:4px 0;font-weight:600"></p>
        <p id="isCMeta" class="fnote"></p><p id="isCRes" class="fnote"></p>
-       <input id="isCMemo" type="text" maxlength="300" placeholder="해결 메모 (안 써도 돼요)" aria-label="해결 메모" style="width:100%">
+       <input id="isCMemo" type="text" maxlength="300" placeholder="해결 메모" aria-label="해결 메모" style="width:100%">
        <div class="frow"><button type="button" id="isCDone" class="primary">✅ 완료</button></div></div>
       <div id="isSheet" class="sheet" hidden>
        <div class="frow"><b>📋 남은 정비 사진</b><button type="button" id="isSClose" class="x" aria-label="닫기">✕</button></div>
@@ -275,7 +273,7 @@ body.drawing .glab{pointer-events:none}
       <div id="pen" role="application" aria-label="그리기 영역" hidden></div>
       <div id="cbox" hidden>
        <p class="cname" id="cName"></p>
-       <input id="cText" type="text" maxlength="200" aria-label="코멘트" placeholder="한 줄 코멘트 (안 써도 돼요) 후 Enter">
+       <input id="cText" type="text" maxlength="200" aria-label="코멘트" placeholder="한 줄 코멘트 후 Enter">
        <details id="gi" class="gi"><summary>정원 정보 <span id="giSum"></span></summary>
         <label>수목<textarea id="giTree" rows="2" maxlength="400" placeholder="예: 느티나무 3, 산수유 5, 회양목 군식"></textarea></label>
         <label>시설<textarea id="giFac" rows="2" maxlength="400" placeholder="예: 벤치 2, 안내판 1, 파고라"></textarea></label>
@@ -473,9 +471,9 @@ body.drawing .glab{pointer-events:none}
  </div>
 </footer>
 
-<script src="key.js?v=B20270102e" defer></script>
-<script src="app.js?v=B20270102e" defer></script>
-<script src="field.js?v=B20270102e" defer></script>
-<script src="issue.js?v=B20270102e" defer></script>
+<script src="key.js?v=B20270102f" defer></script>
+<script src="app.js?v=B20270102f" defer></script>
+<script src="field.js?v=B20270102f" defer></script>
+<script src="issue.js?v=B20270102f" defer></script>
 </body>
 </html>

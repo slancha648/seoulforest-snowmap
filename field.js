@@ -61,12 +61,12 @@ $('fHere').addEventListener('click',()=>{if(!me){locOn();toast('내 위치를 �
 $('fMUndo').addEventListener('click',()=>{dpts.pop();drawDraft()});
 function drawing(on){pad.hidden=!on;$('fmini').hidden=!on;if(on)info()}
 $('fMOk').addEventListener('click',()=>{const s=shape();dragMove=false;$('fDrag').setAttribute('aria-pressed','false');if(dpts.length<need(s)){toast(SHAPE_NAME[s]+'은(는) 점을 '+need(s)+'개 이상 찍어 주세요');return}
-  $('fFormInfo').textContent=SHAPE_NAME[s]+(measureTxt(s,dpts)?' · '+measureTxt(s,dpts):'');$('fWho').value=SFI()?SFI().name():'';
+  $('fFormInfo').textContent=SHAPE_NAME[s]+(measureTxt(s,dpts)?' · '+measureTxt(s,dpts):'');$('fWho').value=SFI()?SFI().name():'';$('fWho').hidden=!!$('fWho').value;   // 이름은 처음 한 번만
   drawing(false);$('fForm').hidden=false;$('fCard').hidden=true});
 $('fBack').addEventListener('click',()=>{if(SFI())SFI().micStop();$('fForm').hidden=true;drawing(true)});
 $('fCancel').addEventListener('click',()=>{if(SFI())SFI().micStop();$('fForm').hidden=true;dpts=[];$('fText').value='';if(editing){editing=null;dragMove=false;$('fDrag').hidden=true;render()}drawing(true);drawDraft()});
 setTimeout(()=>{if(SFI())SFI().mic($('fMic'),$('fText'))},0);
-$('fSave').addEventListener('click',async()=>{const who=$('fWho').value.trim();if(!who){toast('이름을 적어 주세요. 누가 추가했는지 남아요');$('fWho').focus();return}
+$('fSave').addEventListener('click',async()=>{const who=$('fWho').value.trim();if(!who){$('fWho').hidden=false;toast('처음 한 번만 이름을 적어 주세요. 누가 추가했는지 남아요');$('fWho').focus();return}
   if(SFI()){SFI().setName(who);SFI().micStop()}
   const it={kind:$('fKind').value,shape:shape(),text:$('fText').value.trim(),pts:dpts.slice(),by:who};
   $('fSave').disabled=true;
