@@ -74,7 +74,7 @@ details.fold>summary small{font-weight:400;color:#868e96;font-size:14px}
 .mic[aria-pressed="true"]{background:#c92a2a!important;color:#fff;border-color:#c92a2a!important}
 .fnote{color:#495057;font-size:13px}
 .fme{width:16px;height:16px;border-radius:50%;background:#1c7ed6;border:3px solid #fff;box-shadow:0 0 0 2px #1c7ed6}
-.fpt{background:#fff;border:2px solid #e8590c;border-radius:10px;padding:1px 6px;font:600 12px/1.3 sans-serif;color:#212529;white-space:nowrap;cursor:pointer}
+.fpt{background:#fff;border:2px solid #e8590c;border-radius:10px;padding:1px 6px;font:600 12px/1.3 sans-serif;color:#212529;white-space:normal;max-width:220px;width:max-content;cursor:pointer}   /* 글 전체가 보이게(예전엔 12자에서 잘림) */
 .fpt.mine{border-style:dashed}
 #isList{list-style:none;margin:2px 0;padding:0;max-height:200px;overflow:auto}
 #isList li{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #e9ecef;font-size:14px}
@@ -238,7 +238,7 @@ body.drawing .glab{pointer-events:none}
       </div>
       <div id="fForm" class="sheet blue" hidden>
        <div class="frow"><b>📌 지도에 표시</b><span id="fFormInfo" class="fnote"></span></div>
-       <div class="frow"><select id="fKind" aria-label="종류"><option>벤치</option><option>파고라</option><option>급수전</option><option>스프링클러·관수</option><option>안내판</option><option>조명</option><option>쓰레기통</option><option>화장실</option><option>나무</option><option>화단</option><option>포장·광장</option><option>길</option><option>울타리</option><option>기타</option></select></div>
+       <div class="frow"><select id="fKind" aria-label="종류"><option>지도 수정 요청</option><option>벤치</option><option>파고라</option><option>급수전</option><option>스프링클러·관수</option><option>안내판</option><option>조명</option><option>쓰레기통</option><option>화장실</option><option>나무</option><option>화단</option><option>포장·광장</option><option>길</option><option>울타리</option><option>기타</option></select></div>
        <textarea id="fText" maxlength="300" placeholder="내용을 적거나 🎤 말로 입력 (예: 목재 벤치 2개, 북쪽 끝 파손)"></textarea>
        <div class="frow"><button type="button" id="fMic" class="mic">🎤 말로 입력</button><input id="fWho" type="text" maxlength="20" placeholder="내 이름 (처음 한 번만)" aria-label="내 이름" style="max-width:160px"></div>
        <div class="frow"><button type="button" id="fSave" class="primary">저장</button><button type="button" id="fBack">점 더 찍기</button><button type="button" id="fCancel">취소</button></div></div>
@@ -474,7 +474,7 @@ body.drawing .glab{pointer-events:none}
  </div>
 </footer>
 
-<script src="key.js?v=B20270102i" defer></script>
+<script src="key.js?v=B20270102j" defer></script>
 <script src="app.js?v=B20270102i" defer></script>
 <script src="field.js?v=B20270102i" defer></script>
 <script src="issue.js?v=B20270102i" defer></script>

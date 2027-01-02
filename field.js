@@ -77,7 +77,11 @@ $('fSave').addEventListener('click',async()=>{const who=$('fWho').value.trim();i
 /* 시트에 올림. 못 올리면 이 기기에 둠 */
 async function upload(it){const api=SFI();
   if(api&&api.url()&&serverOK){try{const j=await api.api(Object.assign({action:'sadd'},it));if(j&&j.ok){await api.reload();return true}}catch(e){}}
-  pend.push(Object.assign({id:Date.now(),t:new Date().toISOString()},it));savePend();return false}
+  const p=Object.assign({id:Date.now(),t:new Date().toISOString()},it);pend.push(p);savePend();mirror(p);return false}
+/* 시트 스크립트가 지도 표시를 아직 못 받는 동안: 정비 시트에 '[지도 표시] …' 한 줄로 남기고 바로 닫아 둠(지도·목록에는 안 보임). 그래야 수정 요청이 이 휴대폰에만 갇히지 않음 */
+async function mirror(p){const api=SFI();if(!api||!api.url()||api.demo()||p.m)return;const f=q=>q[0].toFixed(6)+','+q[1].toFixed(6);
+  try{const j=await api.api({action:'add',by:p.by||api.name()||'?',lat:p.pts[0][0],lng:p.pts[0][1],src:'지도 표시',text:'[지도 표시] '+p.kind+(p.text?': '+p.text:'')+' ['+(p.shape||'점')+'] '+p.pts.map(f).join(' '),photo:''});
+    if(j&&j.ok){await api.api({action:'resolve',no:j.no,by:p.by||api.name()||'?',memo:'지도 표시 기록'});p.m=1;savePend()}}catch(e){}}
 async function flush(){const api=SFI();if(!api||!api.url()||!serverOK||!pend.length)return;const left=[];
   for(const it of pend){try{const j=await api.api({action:'sadd',by:it.by||api.name()||'?',kind:it.kind,shape:it.shape,text:it.text,pts:it.pts});if(!j.ok)left.push(it)}catch(e){left.push(it)}}
   const n=pend.length-left.length;pend=left;savePend();if(n){toast('이 기기에 있던 지도 표시 '+n+'건을 공유 시트에 올렸어요');api.reload()}}
@@ -100,7 +104,7 @@ function render(){const k=K(),map=SF().map;robj.forEach(o=>o.setMap(null));robj=
     if(r.shape==='선')o=new k.Polyline({path,strokeWeight:4,strokeColor:'#e8590c',strokeOpacity:.9,strokeStyle:r.mine?'shortdash':'solid'});
     else if(r.shape==='면')o=new k.Polygon({path,strokeWeight:2,strokeColor:'#e8590c',strokeStyle:r.mine?'shortdash':'solid',fillColor:'#e8590c',fillOpacity:.18});
     if(o){o.setMap(map);robj.push(o)}
-    const d=document.createElement('div');d.className='fpt'+(r.mine?' mine':'');d.textContent=r.kind+(r.text?' · '+r.text.slice(0,12):'');d.addEventListener('click',e=>{e.stopPropagation();card(r)});
+    const d=document.createElement('div');d.className='fpt'+(r.mine?' mine':'');d.textContent=(r.kind==='지도 수정 요청'?'📝':r.kind)+(r.text?' · '+r.text:'');d.addEventListener('click',e=>{e.stopPropagation();card(r)});
     const c=r.shape==='점'?path[0]:path[Math.floor(path.length/2)];
     const l=new k.CustomOverlay({position:c,content:d,xAnchor:.5,yAnchor:r.shape==='점'?1.3:.5,zIndex:8,clickable:true});l.setMap(map);robj.push(l);
     if(r.shape==='점'){const dd=document.createElement('div');dd.className='fdot';const p=new k.CustomOverlay({position:path[0],content:dd,xAnchor:.5,yAnchor:.5,zIndex:8});p.setMap(map);robj.push(p)}}}
@@ -120,7 +124,7 @@ $('fCDel').addEventListener('click',async()=>{if(!cur)return;if(!confirm(cur.kin
 $('fGo').addEventListener('click',()=>{follow=true;if(!me){locOn();toast('내 위치를 찾는 중이에요');return}showMe()});
 /* 이 기기에만 있는 지도 표시(시트가 아직 못 받음)를 '모아서 복사'에 넣어 반영 요청이 빠지지 않게 */
 function pendText(){if(!pend.length)return '';const f=p=>p[0].toFixed(6)+','+p[1].toFixed(6);return '서울숲 지도에 표시 ('+pend.length+'건, 이 기기에만 있음)\n'+pend.map((x,i)=>(i+1)+'. '+(x.kind||'')+(x.text?': '+x.text:'')+' ['+(x.shape||'점')+'] '+(x.pts||[]).map(f).join(' ')).join('\n')}
-window.SFF={pendText,pendN:()=>pend.length,setStructs(a){serverOK=Array.isArray(a);structs=serverOK?a:[];render();flush()},
+window.SFF={pendText,pendN:()=>pend.length,setStructs(a){serverOK=Array.isArray(a);structs=serverOK?a:[];render();flush();if(!serverOK)pend.filter(x=>!x.m).forEach(mirror)},
   // 지도를 꾹 누른 자리에서 시작: asPoint면 점 하나로 바로 적는 칸, 아니면 그 점부터 이어 그리기
   startAt(ll,asPoint){setMode(true,false,true);document.querySelectorAll('input[name="fShape"]').forEach(x=>{x.checked=x.value===(asPoint?'점':'구역')});dpts=[[R6(ll[0]),R6(ll[1])]];drawDraft();
     if(asPoint)$('fMOk').click();else toast('이어서 지도를 톡톡 눌러 꼭짓점을 찍고 ✓ 확인')}};

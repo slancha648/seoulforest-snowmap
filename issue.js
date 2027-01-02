@@ -40,7 +40,8 @@ const photoSrc=it=>!it.photo?'':it.photo.startsWith('data:')?it.photo:'https://d
 let items=[],pins=[];
 async function load(quiet){if(!url()){draw();if(window.SFF)SFF.setStructs(null);return}
   try{const j=await api();items=j.items||[];draw();if(window.SFF)SFF.setStructs(j.structs)}catch(e){if(!quiet)toast('정비 사진을 못 불러왔어요: '+e.message)}}const hideNo=new Set();   // 올리는 중(아직 시트 번호 없음) · 완료 눌러 숨긴 것
-const open=()=>items.filter(x=>x.state!=='해결'&&!hideNo.has(x.no)).concat(temps);
+const isMark=x=>String(x.text||'').startsWith('[지도 표시]');   // 지도 표시 기록 줄은 정비 목록에 안 보임
+const open=()=>items.filter(x=>x.state!=='해결'&&!hideNo.has(x.no)&&!isMark(x)).concat(temps);
 function draw(){const k=K(),map=SF().map;pins.forEach(o=>o.setMap(null));pins=[];
   $('isCnt').textContent=open().length;$('isSetup').hidden=!!url();$('isMain').hidden=!url();$('isDemoNote').hidden=!demo();
   const ul=$('isList');ul.innerHTML='';
@@ -130,10 +131,16 @@ let temps=[];
 function here(){return new Promise((ok,no)=>{const q=new URLSearchParams(location.search).get('gps');
   if(q){const a=q.split(',').map(Number);if(a.length===2&&a.every(isFinite))return ok({lat:a[0],lng:a[1],acc:5})}
   if(!navigator.geolocation)return no(new Error('위치 지원 안 함'));
-  navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy||99}),no,{enableHighAccuracy:true,timeout:15000,maximumAge:5000})})}
-/* 사진 줄이기: 긴 변 1280px JPEG (보통 150~300KB) */
-function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f);const im=new Image();im.onload=()=>{const s=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight));
-  const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))};
+  // 예전: 정밀 GPS를 최대 15초 기다린 뒤에야 올리기가 눌렸음 → 최근 위치(2분 안)나 빠른 위치를 먼저 쓰고, 정밀 위치는 3초까지만 기다림
+  let best=null,done=false;const P=p=>({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy||99});
+  const fin=()=>{if(done)return;done=true;best?ok(best):no(new Error('위치 못 찾음'))};
+  const take=p=>{const v=P(p);if(!best||v.acc<best.acc)best=v;if(best.acc<=30)fin()};
+  navigator.geolocation.getCurrentPosition(take,()=>{},{enableHighAccuracy:false,maximumAge:120000,timeout:2500});
+  navigator.geolocation.getCurrentPosition(take,()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:3000});
+  setTimeout(fin,3200)})}
+/* 사진 줄이기: 긴 변 1024px JPEG (보통 90~180KB, 올리는 시간 줄임) */
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f);const im=new Image();im.onload=()=>{const s=Math.min(1,1024/Math.max(im.naturalWidth,im.naturalHeight));
+  const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};
   im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('사진 못 읽음'))};im.src=u})}
 /* 사진 속 GPS(EXIF) 읽기: 위치 권한이 꺼져 있을 때 대신 씀 */
 async function exifGps(f){const b=new DataView(await f.slice(0,262144).arrayBuffer());if(b.getUint16(0)!==0xFFD8)return null;let o=2;
@@ -146,7 +153,7 @@ function tiff(b,t){const le=b.getUint16(t)===0x4949;const u16=p=>b.getUint16(p,l
   if(g[1]&&String.fromCharCode(b.getUint8(g[1].off))==='S')lat=-lat;if(g[3]&&String.fromCharCode(b.getUint8(g[3].off))==='W')lng=-lng;
   return (lat&&lng)?[lat,lng]:null}
 /* ---- 해결 내역 ---- */
-$('isHistBtn').addEventListener('click',async()=>{await load(true);const done=items.filter(x=>x.state==='해결').sort((a,b)=>String(b.rt).localeCompare(String(a.rt)));
+$('isHistBtn').addEventListener('click',async()=>{await load(true);const done=items.filter(x=>x.state==='해결'&&!isMark(x)).sort((a,b)=>String(b.rt).localeCompare(String(a.rt)));
   $('isHist').innerHTML=done.length?'<table><thead><tr><th>번호</th><th>할 일</th><th>해결 내용</th></tr></thead><tbody>'+done.map(it=>'<tr><td>'+esc(it.no)+'</td><td>'+esc(it.text)+'</td><td>'+esc(it.rmemo||'-')+'<br><small>'+esc((it.rby||'')+' '+when(it.rt))+'</small></td></tr>').join('')+'</tbody></table>':'<p class="fnote">아직 해결한 문제가 없어요</p>';
   $('isHist').hidden=!$('isHist').hidden});
 $('isRefresh').addEventListener('click',()=>load(false).then(()=>toast('새로 불러왔어요')));
