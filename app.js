@@ -293,7 +293,7 @@ function viewFit(pts){if(!map||!pts.length)return;const el=$('kmap'),W=el.offset
   const [lv,xz]=fitLevel(map.getLevel(),XZ,Math.max(8,(x1-x0)*XZ),Math.max(8,(y1-y0)*XZ),W-60,H-170);
   const vw=W/XZ/2,vh=H/XZ/2,cx=(x0+x1)/2,cy=(y0+y1)/2,seen=x0>=W/2-vw&&x1<=W/2+vw&&y0>=H/2-vh&&y1<=H/2+vh;
   if(!seen||lv!==map.getLevel()||xz!==XZ)map.setCenter(map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(cx,cy)));
-  if(lv!==map.getLevel())map.setLevel(lv);if(xz!==XZ)setXZ(xz)}
+  if(lv!==map.getLevel())map.setLevel(lv,{animate:{duration:280}});if(xz!==XZ)setXZ(xz)}
 /* 두 손가락 한 번의 움직임(R30): 1단계에선 돋보기로 키우고, 돋보기 1배에서 더 오므리면 카카오 단계를 올려 전체 화면까지 돌아간다 */
 function pinchStep(lv,s,r){if(lv<=1){const t=s*r;if(t>=1)return [1,Math.min(4,t),false];if(t<.75)return [2,1,true];return [1,1,false]}
   if(r<.74)return [Math.min(14,lv+1),1,true];if(r>1.35)return [lv-1,1,true];return [lv,1,false]}
@@ -387,18 +387,19 @@ $('xzOut').addEventListener('click',()=>setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1));
 (function(){const w=document.querySelector('.mwrap');let pz=null,pn=null;
   const own=t=>t.closest&&t.closest('#gedit,#pen,#fpad,button,#cbox,#gbar,#fmini,#fForm,#fCard,#isBox,#isCard,#isSheet,.sheet');
   const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  w.addEventListener('touchstart',e=>{if(!map)return;if(e.touches.length===2&&(map.getLevel()<=1||XZ>1)&&!own(e.target)){pz={d:dist(e.touches),s:XZ};e.stopPropagation();e.preventDefault()}},{capture:true,passive:false});
+  w.addEventListener('touchstart',e=>{if(!map)return;if(e.touches.length===2&&(map.getLevel()<=1||XZ>1)&&!own(e.target)){pz={d:dist(e.touches),s:XZ};$('kmap').classList.add('pinching');e.stopPropagation();e.preventDefault()}},{capture:true,passive:false});
   w.addEventListener('touchmove',e=>{if(!pz)return;e.stopPropagation();e.preventDefault();if(e.touches.length<2)return;const d=dist(e.touches),[lv,xz,re]=pinchStep(map.getLevel(),pz.s,d/pz.d);
-    if(lv!==map.getLevel()){if(XZ!==1)setXZ(1);map.setLevel(lv)}else if(lv<=1)setXZ(xz);if(re)pz={d,s:1}},{capture:true,passive:false});   // 예전엔 1단계에서 오므려도 돋보기만 1배로 멈춰 지도가 안 줄었음
-  w.addEventListener('touchend',e=>{if(!pz)return;e.stopPropagation();if(e.touches.length===0){if(map.getLevel()<=1)setXZ(XZ<1.1?1:XZ);pz=null}},{capture:true,passive:false});
+    if(lv!==map.getLevel()){if(XZ!==1)setXZ(1);map.setLevel(lv,{animate:{duration:220}})}else if(lv<=1)setXZ(xz);if(re)pz={d,s:1}},{capture:true,passive:false});   // 예전엔 1단계에서 오므려도 돋보기만 1배로 멈춰 지도가 안 줄었음
+  w.addEventListener('touchend',e=>{if(!pz)return;e.stopPropagation();if(e.touches.length===0){$('kmap').classList.remove('pinching');if(map.getLevel()<=1)setXZ(XZ<1.1?1:XZ);pz=null}},{capture:true,passive:false});
   // 키운 상태에서 한 손가락으로 끌면 손가락만큼만 움직이게 직접 이동
   w.addEventListener('pointerdown',e=>{if(XZ>1&&!own(e.target)&&!pz)pn={x:e.clientX,y:e.clientY,id:e.pointerId}},true);
   w.addEventListener('pointermove',e=>{if(!pn||pz||e.pointerId!==pn.id)return;panPx((e.clientX-pn.x)/XZ,(e.clientY-pn.y)/XZ);pn.x=e.clientX;pn.y=e.clientY},true);
   ['pointerup','pointercancel'].forEach(t=>w.addEventListener(t,()=>{pn=null},true));
 })();
 /* ---- 확대·축소 한 단계: 카카오 단계 → 1단계 뒤엔 돋보기 ---- */
-function zIn(){if(!map)return;const lv=map.getLevel();if(lv>1)map.setLevel(lv-1);else setXZ(XZ<1.5?1.5:XZ<2?2:XZ<3?3:4)}
-function zOut(){if(!map)return;if(XZ>1)setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1);else map.setLevel(map.getLevel()+1)}
+const ANI={animate:{duration:280}};   // 단계 바꿀 때 부드럽게(예전엔 한 번에 뚝 바뀜)
+function zIn(){if(!map)return;const lv=map.getLevel();if(lv>1)map.setLevel(lv-1,ANI);else setXZ(XZ<1.5?1.5:XZ<2?2:XZ<3?3:4)}
+function zOut(){if(!map)return;if(XZ>1)setXZ(XZ>3?3:XZ>2?2:XZ>1.5?1.5:1);else map.setLevel(map.getLevel()+1,ANI)}
 function ezSync(){const on=['gedit','pen','fpad'].some(i=>$(i)&&!$(i).hidden);$('ezBox').hidden=!on}
 $('ezIn').addEventListener('click',zIn);$('ezOut').addEventListener('click',zOut);
 /* 고치기·그리기 판(#gedit·#pen·#fpad) 위 두 손가락 벌리기/오므리기 = 확대/축소 */

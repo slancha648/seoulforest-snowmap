@@ -19,6 +19,7 @@ header.band h1{font-size:clamp(22px,5vw,32px);margin:0 0 6px}
 #xzBox button{width:44px;height:40px;border-radius:8px;border:1px solid #868e96;background:#fff;font-size:15px}
 .vh{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #e8251a;box-shadow:0 0 0 1px #fff;pointer-events:none}
 .vh.mid{width:11px;height:11px;border-width:2px;opacity:.85}
+#kmap{transition:transform .25s ease-out}#kmap.pinching{transition:none}   /* 돋보기 버튼 확대도 부드럽게, 손가락으로 벌릴 땐 바로 따라옴 */
 #kmap .vh,#kmap .glab,#kmap .plab{transform:scale(var(--ix,1))}   /* 돋보기로 키워도 점·이름표는 원래 크기(정원만 커짐) */
 #ezBox{position:absolute;right:8px;top:50%;transform:translateY(-50%);z-index:24;display:flex;flex-direction:column;gap:6px}
 #ezBox[hidden],#lpMenu[hidden]{display:none}
@@ -474,7 +475,7 @@ body.drawing .glab{pointer-events:none}
  </div>
 </footer>
 
-<script src="key.js?v=B20270102j" defer></script>
+<script src="key.js?v=B20270102k" defer></script>
 <script src="app.js?v=B20270102i" defer></script>
 <script src="field.js?v=B20270102i" defer></script>
 <script src="issue.js?v=B20270102i" defer></script>
