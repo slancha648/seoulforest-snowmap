@@ -39,8 +39,8 @@ const photoSrc=it=>!it.photo?'':it.photo.startsWith('data:')?it.photo:'https://d
 /* ---- 목록·핀 ---- */
 let items=[],pins=[];
 async function load(quiet){if(!url()){draw();if(window.SFF)SFF.setStructs(null);return}
-  try{const j=await api();items=j.items||[];draw();if(window.SFF)SFF.setStructs(j.structs)}catch(e){if(!quiet)toast('정비 사진을 못 불러왔어요: '+e.message)}}
-const open=()=>items.filter(x=>x.state!=='해결');
+  try{const j=await api();items=j.items||[];draw();if(window.SFF)SFF.setStructs(j.structs)}catch(e){if(!quiet)toast('정비 사진을 못 불러왔어요: '+e.message)}}const hideNo=new Set();   // 올리는 중(아직 시트 번호 없음) · 완료 눌러 숨긴 것
+const open=()=>items.filter(x=>x.state!=='해결'&&!hideNo.has(x.no)).concat(temps);
 function draw(){const k=K(),map=SF().map;pins.forEach(o=>o.setMap(null));pins=[];
   $('isCnt').textContent=open().length;$('isSetup').hidden=!!url();$('isMain').hidden=!url();$('isDemoNote').hidden=!demo();
   const ul=$('isList');ul.innerHTML='';
@@ -48,7 +48,7 @@ function draw(){const k=K(),map=SF().map;pins.forEach(o=>o.setMap(null));pins=[]
     const b=document.createElement('button');b.type='button';b.textContent='보기';b.addEventListener('click',()=>{$('isSheet').hidden=true;card(it,true)});li.appendChild(b);ul.appendChild(li)});
   if(!open().length)ul.innerHTML='<li class="fnote">지금 남은 문제가 없어요</li>';
   if(!k||!map)return;
-  for(const it of open()){const d=document.createElement('button');d.type='button';d.className='ispin';d.textContent=(it.photo?'📷':'🔧')+it.no;d.title=it.text||'';d.addEventListener('click',e=>{e.stopPropagation();card(it,false)});
+  for(const it of open()){const d=document.createElement('button');d.type='button';d.className='ispin';d.textContent=(it.photo?'📷':'🔧')+it.no;d.title=it.text||'';d.addEventListener('click',e=>{e.stopPropagation();if(it.temp){toast('올리는 중이에요');return}card(it,false)});
     const o=new k.CustomOverlay({position:new k.LatLng(it.lat,it.lng),content:d,xAnchor:.5,yAnchor:1.1,zIndex:12,clickable:true});o.setMap(map);pins.push(o)}}
 /* ---- 문제 보기·해결 ---- */
 let cur=null;
@@ -56,16 +56,18 @@ function card(it,go){cur=it;const k=K(),map=SF().map;if(go&&map){map.setCenter(n
   const src=photoSrc(it);$('isCImg').hidden=!src;if(src){$('isCImg').src=src}
   $('isCTitle').textContent=it.no+'번 정비할 곳';
   $('isCText').textContent=it.text||'(내용 없음)';
-  $('isCMeta').textContent='올린 사람 '+(it.by||'?')+' · '+when(it.t)+(it.acc?' · 위치 정확도 ±'+Math.round(it.acc)+'m':'')+(it.src?' ('+it.src+')':'');
+  $('isCMeta').textContent='';
   $('isCDone').hidden=it.state==='해결';$('isCMemo').hidden=it.state==='해결';$('isCMemo').value='';
-  $('isCRes').textContent=it.state==='해결'?('해결: '+(it.rby||'?')+' · '+when(it.rt)+(it.rmemo?' · '+it.rmemo:'')):'';
+  $('isCRes').textContent=it.state==='해결'?('해결 내용: '+(it.rmemo||'(없음)')):'';
   $('isSheet').hidden=true;$('isCard').hidden=false}
 $('isCClose').addEventListener('click',()=>{$('isCard').hidden=true});
-$('isCDone').addEventListener('click',async()=>{if(!cur)return;const by=myName();if(!by)return;
-  if(!confirm(cur.no+'번을 완료로 표시할까요? 지도에서 사라지고, 완료한 사람('+by+')과 시각은 해결 내역에 남아요.'))return;
-  $('isCDone').disabled=true;
-  try{const j=await api({action:'resolve',no:cur.no,by,memo:$('isCMemo').value.trim()});toast(j.already?('이미 '+(j.rby||'다른 분')+'이 완료했어요'):'완료로 표시했어요');$('isCard').hidden=true;await load(true)}
-  catch(e){toast('저장 못 했어요: '+e.message)}finally{$('isCDone').disabled=false}});
+/* 빠르게: 누르면 바로 지도에서 빼고(되돌리기 4초), 시트 저장은 뒤에서. 예전엔 시트 저장+목록 다시 읽기를 다 기다린 뒤에야 사라졌음 */
+let undoT=null;
+$('isCDone').addEventListener('click',()=>{if(!cur)return;const by=myName();if(!by)return;const it=cur,memo=$('isCMemo').value.trim();
+  hideNo.add(it.no);$('isCard').hidden=true;draw();
+  undo(it.no+'번 완료',()=>{hideNo.delete(it.no);draw()},async()=>{try{const j=await api({action:'resolve',no:it.no,by,memo});if(j.already)toast('이미 '+(j.rby||'다른 분')+'이 완료했어요');await load(true)}catch(e){hideNo.delete(it.no);draw();toast(it.no+'번 완료를 저장 못 했어요: '+e.message)}})});
+function undo(msg,back,go){const t=$('isUndo');if(undoT){clearTimeout(undoT.t);undoT.go()}t.hidden=false;$('isUndoMsg').textContent=msg;
+  undoT={go,t:setTimeout(()=>{t.hidden=true;undoT=null;go()},4000)};$('isUndoBtn').onclick=()=>{clearTimeout(undoT.t);undoT=null;t.hidden=true;back()}}
 /* ---- 이름 ---- */
 /* 이름: 이 기기에서 처음 한 번만 받아 저장(그다음부터 칸이 안 보임) */
 function myName(){let n=(ls(KEY_NAME)||$('isName').value||'').trim();if(!n&&$('isBox').hidden){n=(prompt('처음 한 번만 이름을 적어 주세요. 누가 올리고 해결했는지 남아요.','')||'').trim();if(!n)return ''}if(!n){$('isNameRow').hidden=false;$('isName').focus();toast('처음 한 번만 이름을 적어 주세요. 누가 올리고 해결했는지 남아요');return ''}ls(KEY_NAME,n);$('isNameRow').hidden=true;return n}
@@ -105,7 +107,7 @@ $('isFile').addEventListener('change',async()=>{const f=$('isFile').files[0];if(
 function setLoc(lat,lng,acc,src){draft.lat=lat;draft.lng=lng;draft.acc=acc;draft.src=src;
   $('isLoc').textContent='· '+src+(acc?' ±'+Math.round(acc)+'m':'');const k=K(),map=SF().map;if(!k||!map)return;
   const ll=new k.LatLng(lat,lng);if(!dpin){const d=document.createElement('div');d.className='ispin new';d.textContent=draft.photo?'📷 여기':'🔧 여기';dpin=new k.CustomOverlay({position:ll,content:d,xAnchor:.5,yAnchor:1.1,zIndex:13})}
-  dpin.getContent().textContent=draft.photo?'📷 여기':'🔧 여기';dpin.setPosition(ll);dpin.setMap(map);if(!draft.fix)map.setCenter(ll)}
+  dpin.getContent().textContent=draft.photo?'📷 여기':'🔧 여기';dpin.setPosition(ll);dpin.setMap(map)}   // 지도는 옮기지 않음(내 위치로 자동 이동 금지)
 $('isCenter').addEventListener('click',()=>{const c=SF().map&&SF().map.getCenter();if(!c||!draft)return;setLoc(c.getLat(),c.getLng(),null,'지도에서 고름');$('isCross').hidden=true;$('isCenter').hidden=true});
 /* 꾹 누른 자리로 정비할 곳 등록: 사진 없이 글·말로, 사진은 나중에 넣어도 됨 */
 function startAt(lat,lng){if(!url()){$('isSheet').hidden=false;draw();toast('처음 한 번만 공유 주소를 넣어 주세요');return}
@@ -121,9 +123,10 @@ $('isMove').addEventListener('click',()=>{const on=$('isCross').hidden;$('isCros
 $('isSend').addEventListener('click',async()=>{if(!draft)return;const by=myName();if(!by)return;
   if(draft.lat==null){toast('위치를 정해 주세요');return}
   micStop();draft.text=$('isText').value.trim();if(!draft.text&&!draft.photo){toast('무엇을 해야 하는지 적거나 🎤 말로 입력해 주세요');return}if(!draft.text&&!confirm('내용 없이 사진만 올릴까요?'))return;
-  $('isSend').disabled=true;$('isSend').textContent='올리는 중…';
-  try{const j=await api({action:'add',by,lat:draft.lat,lng:draft.lng,acc:draft.acc,src:draft.src,text:draft.text,photo:draft.photo});toast(j.no+'번으로 올렸어요');closeBox();await load(true)}
-  catch(e){toast('못 올렸어요: '+e.message)}finally{$('isSend').disabled=false;$('isSend').textContent='올리기'}});
+  const d=draft,tmp={no:'…',t:new Date().toISOString(),by,lat:d.lat,lng:d.lng,text:d.text,photo:d.photo,state:'미해결',temp:true};temps.push(tmp);closeBox();draw();toast('올렸어요');   // 바로 지도에 보임
+  try{const j=await api({action:'add',by,lat:d.lat,lng:d.lng,acc:d.acc,src:d.src,text:d.text,photo:d.photo});if(!j.ok)throw new Error(j.error||'저장 실패');tmp.no=j.no;await load(true)}
+  catch(e){keepTxt=d.text;toast('시트에 못 올렸어요: '+e.message+' · 적던 글은 다시 열면 있어요')}finally{temps=temps.filter(x=>x!==tmp);draw()}});
+let temps=[];
 function here(){return new Promise((ok,no)=>{const q=new URLSearchParams(location.search).get('gps');
   if(q){const a=q.split(',').map(Number);if(a.length===2&&a.every(isFinite))return ok({lat:a[0],lng:a[1],acc:5})}
   if(!navigator.geolocation)return no(new Error('위치 지원 안 함'));
@@ -144,7 +147,7 @@ function tiff(b,t){const le=b.getUint16(t)===0x4949;const u16=p=>b.getUint16(p,l
   return (lat&&lng)?[lat,lng]:null}
 /* ---- 해결 내역 ---- */
 $('isHistBtn').addEventListener('click',async()=>{await load(true);const done=items.filter(x=>x.state==='해결').sort((a,b)=>String(b.rt).localeCompare(String(a.rt)));
-  $('isHist').innerHTML=done.length?'<table><thead><tr><th>번호</th><th>내용</th><th>올림</th><th>해결</th></tr></thead><tbody>'+done.map(it=>'<tr><td>'+esc(it.no)+'</td><td>'+esc(it.text)+(it.rmemo?'<br><small>해결 메모: '+esc(it.rmemo)+'</small>':'')+'</td><td>'+esc(it.by)+'<br><small>'+esc(when(it.t))+'</small></td><td>'+esc(it.rby)+'<br><small>'+esc(when(it.rt))+'</small></td></tr>').join('')+'</tbody></table>':'<p class="fnote">아직 해결한 문제가 없어요</p>';
+  $('isHist').innerHTML=done.length?'<table><thead><tr><th>번호</th><th>할 일</th><th>해결 내용</th></tr></thead><tbody>'+done.map(it=>'<tr><td>'+esc(it.no)+'</td><td>'+esc(it.text)+'</td><td>'+esc(it.rmemo||'-')+'<br><small>'+esc((it.rby||'')+' '+when(it.rt))+'</small></td></tr>').join('')+'</tbody></table>':'<p class="fnote">아직 해결한 문제가 없어요</p>';
   $('isHist').hidden=!$('isHist').hidden});
 $('isRefresh').addEventListener('click',()=>load(false).then(()=>toast('새로 불러왔어요')));
 /* ---- 처음 설정 ---- */

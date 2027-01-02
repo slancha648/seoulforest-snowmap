@@ -85,6 +85,7 @@ details.fold>summary small{font-weight:400;color:#868e96;font-size:14px}
 .ispin.new{background:#1864ab}
 #isCross{position:absolute;left:50%;top:50%;z-index:23;width:36px;height:36px;margin:-18px 0 0 -18px;pointer-events:none;border:2px solid #1864ab;border-radius:50%;box-shadow:0 0 0 2px #fff}
 #isCross:before,#isCross:after{content:"";position:absolute;background:#1864ab}#isCross:before{left:16px;top:-10px;width:2px;height:54px}#isCross:after{top:16px;left:-10px;height:2px;width:54px}
+.undo{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:26;background:#212529;color:#fff;border-radius:10px;padding:6px 8px 6px 14px;display:flex;gap:10px;align-items:center;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.3)}.undo[hidden]{display:none}.undo button{min-height:36px;border:0;border-radius:8px;background:#ffd43b;color:#212529;font-weight:700;padding:0 10px}
 .iswarn{color:#c92a2a;font-size:13px;margin:2px 0}
 .sheet.small{padding:6px 10px;bottom:76px}.sheet.small .frow{margin:3px 0;gap:5px}.sheet.small .frow b{font-size:15px}.sheet.small textarea{min-height:46px;padding:6px 8px}.sheet.small button{min-height:40px;padding:0 10px}.sheet.small img{max-height:96px}.sheet.small .fnote{font-size:13px}   /* 정비 창: 지도를 덜 가리게 작게 */
 .fdot{width:10px;height:10px;border-radius:50%;background:#e8590c;border:2px solid #fff}
@@ -233,7 +234,7 @@ body.drawing .glab{pointer-events:none}
        <span id="fMiniInfo">지도를 톡 눌러 점을 찍으세요</span>
        <div class="fseg" role="radiogroup" aria-label="모양"><label><input type="radio" name="fShape" value="점">점</label><label><input type="radio" name="fShape" value="선" checked>선</label><label><input type="radio" name="fShape" value="면">구역</label></div>
        <button type="button" id="fDrag" aria-pressed="false" hidden title="켜면 지도를 끌 때 그린 모양이 통째로 따라와요">✥ 끌어 옮기기</button><button type="button" id="fHere" title="지금 내 위치에 점 찍기">📍 여기</button><button type="button" id="fMUndo" aria-label="점 하나 취소">↶</button><button type="button" id="fMOk" class="primary">✓ 확인</button><button type="button" id="fMEnd" aria-label="현장 모드 끝내기">끝</button>
-       <span id="fGps" class="fnote"></span>
+       <button type="button" id="fGo" title="지도를 내 위치로 옮기기">◎ 내 위치</button><span id="fGps" class="fnote"></span>
       </div>
       <div id="fForm" class="sheet blue" hidden>
        <div class="frow"><b>📌 지도에 표시</b><span id="fFormInfo" class="fnote"></span></div>
@@ -252,13 +253,13 @@ body.drawing .glab{pointer-events:none}
        <textarea id="isText" maxlength="500" rows="2" placeholder="할 일 (예: 벤치 다리 부러짐)"></textarea>
        <div class="frow" id="isNameRow" hidden><input id="isName" type="text" maxlength="20" placeholder="내 이름 (처음 한 번만)" aria-label="내 이름"></div>
        <div class="frow"><button type="button" id="isSend" class="primary">올리기</button><button type="button" id="isMic" class="mic" aria-label="말로 입력">🎤</button><button type="button" id="isRetake">다시 찍기</button><button type="button" id="isAddPhoto" hidden>📷 사진</button><button type="button" id="isMove">위치 고치기</button><button type="button" id="isCenter" hidden>십자 자리로</button></div></div>
-      <div id="isCard" class="sheet" hidden>
+      <div id="isCard" class="sheet small" hidden>
        <div class="frow"><b id="isCTitle">정비할 곳</b><button type="button" id="isCClose" class="x" aria-label="닫기">✕</button></div>
        <img id="isCImg" alt="현장 사진" hidden>
-       <p id="isCText" style="margin:4px 0;font-weight:600"></p>
-       <p id="isCMeta" class="fnote"></p><p id="isCRes" class="fnote"></p>
-       <input id="isCMemo" type="text" maxlength="300" placeholder="해결 메모" aria-label="해결 메모" style="width:100%">
-       <div class="frow"><button type="button" id="isCDone" class="primary">✅ 완료</button></div></div>
+       <p id="isCText" style="margin:2px 0;font-weight:600"></p>
+       <p id="isCMeta" class="fnote" hidden></p><p id="isCRes" class="fnote"></p>
+       <div class="frow"><input id="isCMemo" type="text" maxlength="300" placeholder="해결 내용" aria-label="해결 내용"><button type="button" id="isCDone" class="primary">✅ 완료</button></div></div>
+      <div id="isUndo" class="undo" hidden><span id="isUndoMsg"></span><button type="button" id="isUndoBtn">되돌리기</button></div>
       <div id="isSheet" class="sheet" hidden>
        <div class="frow"><b>📋 남은 정비 사진</b><button type="button" id="isSClose" class="x" aria-label="닫기">✕</button></div>
        <div id="isSetup" hidden>
@@ -473,9 +474,9 @@ body.drawing .glab{pointer-events:none}
  </div>
 </footer>
 
-<script src="key.js?v=B20270102h" defer></script>
-<script src="app.js?v=B20270102h" defer></script>
-<script src="field.js?v=B20270102h" defer></script>
-<script src="issue.js?v=B20270102h" defer></script>
+<script src="key.js?v=B20270102i" defer></script>
+<script src="app.js?v=B20270102i" defer></script>
+<script src="field.js?v=B20270102i" defer></script>
+<script src="issue.js?v=B20270102i" defer></script>
 </body>
 </html>

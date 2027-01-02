@@ -28,16 +28,16 @@ const savePend=()=>{try{localStorage.setItem(KEY_P,JSON.stringify(pend))}catch(e
 let structs=[],serverOK=false;
 
 /* ---- 내 위치 ---- */
-let me=null,watch=null,meDot=null,meCirc=null,follow=true,fake=null;
+let me=null,watch=null,meDot=null,meCirc=null,follow=false,fake=null;   // 지도는 '◎ 내 위치'를 눌렀을 때만 내 위치로 감
 const gq=(QS.get('gps')||'').split(',').map(Number);if(gq.length===2&&gq.every(isFinite))fake=gq;
 function showMe(){const k=K(),map=SF().map;if(!k||!map||!me)return;const ll=new k.LatLng(me.lat,me.lng);
   if(!meDot){const d=document.createElement('div');d.className='fme';meDot=new k.CustomOverlay({position:ll,content:d,xAnchor:.5,yAnchor:.5,zIndex:9});meCirc=new k.Circle({center:ll,radius:me.acc,strokeWeight:1,strokeColor:'#1c7ed6',strokeOpacity:.7,fillColor:'#1c7ed6',fillOpacity:.12})}
   meDot.setPosition(ll);meCirc.setPosition(ll);meCirc.setRadius(Math.max(me.acc,1));meDot.setMap(map);meCirc.setMap(map);
-  if(follow){map.panTo(ll);if(map.getLevel()>2)map.setLevel(2)}}
+  if(follow){follow=false;map.setCenter(ll);if(map.getLevel()>2)map.setLevel(2)}}
 function onPos(p){me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy||99};
   $('fGps').textContent='내 위치 ±'+Math.round(me.acc)+'m'+(me.acc>20?' (흐림)':'');showMe()}
 function onErr(e){$('fGps').textContent=e.code===1?'위치 권한이 꺼져 있어요(브라우저 설정에서 허용)':'위치를 못 찾았어요'}
-function locOn(){if(watch!==null)return;follow=true;
+function locOn(){if(watch!==null)return;
   if(fake){watch=setInterval(()=>onPos({coords:{latitude:fake[0],longitude:fake[1],accuracy:5}}),1500);onPos({coords:{latitude:fake[0],longitude:fake[1],accuracy:5}})}
   else if(navigator.geolocation){$('fGps').textContent='내 위치 찾는 중…';watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
   else $('fGps').textContent='이 브라우저는 위치를 지원하지 않아요'}
@@ -117,7 +117,10 @@ $('fCDel').addEventListener('click',async()=>{if(!cur)return;if(!confirm(cur.kin
   else{const api=SFI();const by=(api&&api.name())||(prompt('이름을 적어 주세요')||'').trim();if(!by)return;try{await api.api({action:'sdel',no:cur.no,by});await api.reload()}catch(e){toast('못 지웠어요: '+e.message);return}}
   $('fCard').hidden=true;render();toast('지웠어요')});
 /* issue.js가 시트를 읽을 때마다 넘겨 줌. structs가 없으면 아직 구조물을 못 받는 예전 시트 */
-window.SFF={setStructs(a){serverOK=Array.isArray(a);structs=serverOK?a:[];render();flush()},
+$('fGo').addEventListener('click',()=>{follow=true;if(!me){locOn();toast('내 위치를 찾는 중이에요');return}showMe()});
+/* 이 기기에만 있는 지도 표시(시트가 아직 못 받음)를 '모아서 복사'에 넣어 반영 요청이 빠지지 않게 */
+function pendText(){if(!pend.length)return '';const f=p=>p[0].toFixed(6)+','+p[1].toFixed(6);return '서울숲 지도에 표시 ('+pend.length+'건, 이 기기에만 있음)\n'+pend.map((x,i)=>(i+1)+'. '+(x.kind||'')+(x.text?': '+x.text:'')+' ['+(x.shape||'점')+'] '+(x.pts||[]).map(f).join(' ')).join('\n')}
+window.SFF={pendText,pendN:()=>pend.length,setStructs(a){serverOK=Array.isArray(a);structs=serverOK?a:[];render();flush()},
   // 지도를 꾹 누른 자리에서 시작: asPoint면 점 하나로 바로 적는 칸, 아니면 그 점부터 이어 그리기
   startAt(ll,asPoint){setMode(true,false,true);document.querySelectorAll('input[name="fShape"]').forEach(x=>{x.checked=x.value===(asPoint?'점':'구역')});dpts=[[R6(ll[0]),R6(ll[1])]];drawDraft();
     if(asPoint)$('fMOk').click();else toast('이어서 지도를 톡톡 눌러 꼭짓점을 찍고 ✓ 확인')}};
@@ -125,7 +128,7 @@ pad.addEventListener('sfpinch',()=>{pd=null});
 
 /* ---- 현장 모드 켜고 끄기 ---- */
 function setMode(on,keep,noLoc){mode=on;if(!keep){editing=null;dragMove=false;$('fDrag').hidden=true;$('fDrag').setAttribute('aria-pressed','false')}$('fBtn').setAttribute('aria-pressed',on?'true':'false');drawing(on);$('fForm').hidden=true;
-  if(on){if(!noLoc){locOn();toast('내 위치로 가요. 지도를 톡 눌러 점을 찍으세요')}['isBox','isCard','isSheet','fCard'].forEach(i=>{if($(i))$(i).hidden=true})}
+  if(on){if(!noLoc){locOn();toast('지도를 톡 눌러 점을 찍으세요. 내 위치로 가려면 ◎ 내 위치')}['isBox','isCard','isSheet','fCard'].forEach(i=>{if($(i))$(i).hidden=true})}
   else{locOff();dpts=[];if(SFI())SFI().micStop()}drawDraft();if(SF().ezSync)SF().ezSync()}
 $('fBtn').addEventListener('click',()=>setMode(!mode));
 $('fMEnd').addEventListener('click',()=>{if(dpts.length&&!confirm('찍은 점을 버리고 끝낼까요?'))return;setMode(false)});

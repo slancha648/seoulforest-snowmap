@@ -219,7 +219,7 @@ function curOpt(){const o={};for(const g of ['k','m','p','a'])if(copt[g])o[g]=co
 function keepCur(){if(!csel)return;const k=ckey(csel),t=$('cText').value.trim(),o=curOpt(),ho=Object.keys(o).length>0;if(t||csk.length||ho||cgeo){const old=cmt[k],n={t,sk:csk.map(x=>x.slice())};if(ho)n.o=o;if(cgeo)n.g=cgeo.map(r=>r.map(p=>[+p[0].toFixed(7),+p[1].toFixed(7)]));n.at=(old&&old.t===n.t&&JSON.stringify(old.sk)===JSON.stringify(n.sk)&&JSON.stringify(old.o||{})===JSON.stringify(o)&&JSON.stringify(old.g||null)===JSON.stringify(n.g||null))?(old.at||0):Date.now();cmt[k]=n}else delete cmt[k];cStore()}
 // 정원 정보: 모두에게 보이는 것은 정원정보.json, 이 기기에서 고친 것은 GIL(복사해서 보내면 반영)
 const giOf=s=>GIL[s.no]||GI[s.no]||{};
-function giCount(){if($('cCount'))$('cCount').textContent=(typeof cmt==='object'&&cmt?Object.keys(cmt).length:0)+Object.keys(GIL).length}
+function giCount(){if($('cCount'))$('cCount').textContent=(typeof cmt==='object'&&cmt?Object.keys(cmt).length:0)+Object.keys(GIL).length+(window.SFF&&SFF.pendN?SFF.pendN():0)}
 function giFill(s){const v=giOf(s);GIF.forEach(([k,id])=>{$(id).value=v[k]||''});const has=GIF.some(([k])=>v[k]);
   $('giSum').textContent=GIL[s.no]?'(이 기기에서 고침, 아직 공유 전)':has?'':'';$('gi').open=has;$('giMsg').textContent=''}
 function giSave(){if(!csel)return;const n={};GIF.forEach(([k,id])=>{const t=$(id).value.trim();if(t)n[k]=t});const base=GI[csel.no]||{};
@@ -318,13 +318,15 @@ function sketchObjs(k){/* 저장된 그림 + 지금 열린 정원의 그림 */
 $('cCopy').addEventListener('click',async()=>{keepCur();const g=shapes.filter(s=>s.kind==='정원');const by=new Map(g.map(s=>[ckey(s),s]));
   const keys=Object.keys(cmt).sort((a,b)=>(parseFloat(a)||0)-(parseFloat(b)||0));
   const ik=Object.keys(GIL).sort((a,b)=>(parseFloat(a)||0)-(parseFloat(b)||0));
-  if(!keys.length&&!ik.length){$('cMsg').textContent='아직 남긴 코멘트나 정원 정보가 없어요. 지도에서 정원을 눌러 주세요.';return}
+  const pt=window.SFF&&SFF.pendText?SFF.pendText():'';
+  if(!keys.length&&!ik.length&&!pt){$('cMsg').textContent='아직 남긴 코멘트나 정원 정보가 없어요. 지도에서 정원을 눌러 주세요.';return}
   const f=p=>p[0].toFixed(6)+','+p[1].toFixed(6);const lines=[];
   keys.forEach(k=>{const v=cmt[k];const ot=optTxt(v.o);lines.push(k.replace('|','. ')+': '+([ot,v.t].filter(Boolean).join(' ')||(v.g?'(모양 바꿈)':'(그림만)')));(v.sk||[]).forEach((l,i)=>lines.push('   그림'+(i+1)+': '+l.map(f).join(' ')));(v.g||[]).forEach((r,i)=>lines.push('   새 모양'+(v.g.length>1?i+1:'')+': '+r.map(f).join(' ')))});
   let txt=keys.length?'서울숲 정원 코멘트 ('+keys.length+'곳)\n'+lines.join('\n'):'';
   if(ik.length){const nm=new Map(g.map(s=>[String(s.no),s.name]));const il=[];ik.forEach(k=>{const v=GIL[k];il.push(k+'. '+(nm.get(String(k))||''));GIF.forEach(([f2,,lb])=>{if(v[f2])il.push('   '+lb+': '+v[f2].replace(/\n/g,' / '))})});
     txt+=(txt?'\n\n':'')+'서울숲 정원 정보 ('+ik.length+'곳)\n'+il.join('\n')}
-  try{await navigator.clipboard.writeText(txt);$('cMsg').textContent=(keys.length+ik.length)+'건을 복사했어요. 대화창에 붙여 넣어 주세요.';$('cArea').hidden=true;toast('복사했어요. 대화창에 붙여 넣어 주세요')}
+  if(pt)txt+=(txt?'\n\n':'')+pt;
+  try{await navigator.clipboard.writeText(txt);$('cMsg').textContent=(keys.length+ik.length+(window.SFF?SFF.pendN():0))+'건을 복사했어요. 대화창에 붙여 넣어 주세요.';$('cArea').hidden=true;toast('복사했어요. 대화창에 붙여 넣어 주세요')}
   catch(e){$('cArea').value=txt;$('cArea').hidden=false;$('cArea').select();$('cMsg').textContent='아래 칸을 전체 선택해서 복사해 주세요.'}});
 
 
